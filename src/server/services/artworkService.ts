@@ -37,15 +37,27 @@ interface RawArtworkRow {
   invite_code: string | null;
   updated_at: string;
   created_at: string;
-  creator?: ProfileDTO | ProfileDTO[] | null;
-  partner?: ProfileDTO | ProfileDTO[] | null;
 }
 
-function normalizeProfile(
-  profile: ProfileDTO | ProfileDTO[] | null | undefined
-): ProfileDTO | null {
-  if (!profile) return null;
-  return Array.isArray(profile) ? (profile[0] ?? null) : profile;
+async function fetchProfileMap(
+  supabase: SupabaseClient,
+  userIds: Array<string | null | undefined>
+): Promise<Map<string, ProfileDTO>> {
+  const uniqueIds = Array.from(
+    new Set(userIds.filter((id): id is string => Boolean(id)))
+  );
+  const map = new Map<string, ProfileDTO>();
+  if (uniqueIds.length === 0) return map;
+
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, display_name, avatar_color")
+    .in("id", uniqueIds);
+
+  for (const row of (data ?? []) as ProfileDTO[]) {
+    map.set(row.id, row);
+  }
+  return map;
 }
 
 export async function requireAuthenticatedUser(supabase: SupabaseClient) {
@@ -133,9 +145,7 @@ export async function listArtworksForUser(
       id, title, bg_color, min_x, max_x, min_y, max_y,
       pixels_per_turn, turn_number, pixel_count,
       creator_id, partner_id, current_turn_user_id, invite_code,
-      updated_at, created_at,
-      creator:profiles!artworks_creator_id_fkey(id, display_name, avatar_color),
-      partner:profiles!artworks_partner_id_fkey(id, display_name, avatar_color)
+      updated_at, created_at
     `
     )
     .order("updated_at", { ascending: false });
@@ -145,6 +155,10 @@ export async function listArtworksForUser(
   }
 
   const rows = (data ?? []) as RawArtworkRow[];
+  const profileMap = await fetchProfileMap(
+    supabase,
+    rows.flatMap((r) => [r.creator_id, r.partner_id])
+  );
 
   const summaries = await Promise.all(
     rows.map(async (row) => {
@@ -172,8 +186,8 @@ export async function listArtworksForUser(
         invite_code: row.invite_code,
         updated_at: row.updated_at,
         created_at: row.created_at,
-        creator: normalizeProfile(row.creator),
-        partner: normalizeProfile(row.partner),
+        creator: profileMap.get(row.creator_id) ?? null,
+        partner: row.partner_id ? (profileMap.get(row.partner_id) ?? null) : null,
         preview_pixels: (previewData ?? []) as Array<{
           x: number;
           y: number;
@@ -199,9 +213,7 @@ export async function getArtworkDetail(
       id, title, bg_color, min_x, max_x, min_y, max_y,
       pixels_per_turn, turn_number, pixel_count,
       creator_id, partner_id, current_turn_user_id, invite_code,
-      updated_at, created_at,
-      creator:profiles!artworks_creator_id_fkey(id, display_name, avatar_color),
-      partner:profiles!artworks_partner_id_fkey(id, display_name, avatar_color)
+      updated_at, created_at
     `
     )
     .eq("id", artworkId)
@@ -216,7 +228,8 @@ export async function getArtworkDetail(
   }
 
   const row = data as RawArtworkRow;
-  const [pixels, history] = await Promise.all([
+  const [profileMap, pixels, history] = await Promise.all([
+    fetchProfileMap(supabase, [row.creator_id, row.partner_id]),
     fetchAllPixels(supabase, artworkId),
     fetchArtworkHistory(supabase, artworkId),
   ]);
@@ -238,8 +251,8 @@ export async function getArtworkDetail(
     invite_code: row.invite_code,
     updated_at: row.updated_at,
     created_at: row.created_at,
-    creator: normalizeProfile(row.creator),
-    partner: normalizeProfile(row.partner),
+    creator: profileMap.get(row.creator_id) ?? null,
+    partner: row.partner_id ? (profileMap.get(row.partner_id) ?? null) : null,
     preview_pixels: [],
     pixels,
     history,
