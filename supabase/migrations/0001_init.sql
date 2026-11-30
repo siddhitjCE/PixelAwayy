@@ -211,7 +211,7 @@ begin
   values (v_user_id, 'Artist')
   on conflict (id) do nothing;
 
-  v_invite := encode(gen_random_bytes(5), 'hex');
+  v_invite := substr(replace(gen_random_uuid()::text, '-', ''), 1, 10);
 
   insert into public.artworks (
     title,
