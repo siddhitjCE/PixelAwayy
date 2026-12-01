@@ -7,6 +7,24 @@ import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 
 export const dynamic = "force-dynamic";
 
+const WALKTHROUGH_STEPS = [
+  {
+    step: "01",
+    title: "Shared sheet",
+    detail: "Start a canvas and share the invite link with one partner.",
+  },
+  {
+    step: "02",
+    title: "Turn by turn",
+    detail: "Place a pixel or small handful whenever you drop by.",
+  },
+  {
+    step: "03",
+    title: "Expandable sheet",
+    detail: "Pan outward anytime as your drawing grows.",
+  },
+];
+
 export default async function HomePage({
   searchParams,
 }: {
@@ -52,28 +70,51 @@ export default async function HomePage({
           </div>
         </header>
 
-        <section className="animate-gentle-in my-12 grid items-center gap-12 lg:grid-cols-12 lg:gap-16">
-          <div className="space-y-7 lg:col-span-6">
-            <div className="space-y-4">
-              <h1 className="text-4xl font-semibold leading-[1.14] tracking-tight text-[var(--ink-primary)] sm:text-5xl">
-                Build something together, one pixel at a time.
-              </h1>
-              <p className="max-w-lg text-base leading-[1.7] text-[var(--ink-secondary)]">
-                A quiet, extendable pixel sheet shared between two people. Take
-                turns placing a pixel or a small handful—no clocks, no rush, just
-                an open canvas that grows whenever you drop by.
-              </p>
+        <section className="animate-gentle-in my-10 space-y-10">
+          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-16">
+            <div className="space-y-7 lg:col-span-6">
+              <div className="space-y-4">
+                <h1 className="text-4xl font-semibold leading-[1.14] tracking-tight text-[var(--ink-primary)] sm:text-5xl">
+                  Build something together, one pixel at a time.
+                </h1>
+                <p className="max-w-lg text-base leading-[1.7] text-[var(--ink-secondary)]">
+                  A quiet, extendable pixel sheet shared between two people. Take
+                  turns placing a pixel or a small handful—no clocks, no rush, just
+                  an open canvas that grows whenever you drop by.
+                </p>
+              </div>
+
+              <div className="max-w-sm">
+                <LandingPreviewGrid />
+              </div>
             </div>
 
-            <div className="max-w-sm">
-              <LandingPreviewGrid />
+            <div className="lg:col-span-6 lg:pl-6">
+              <div className="mx-auto max-w-md">
+                <AuthCard nextPath={safeNext} isConfigured={isConfigured} />
+              </div>
             </div>
           </div>
 
-          <div className="lg:col-span-6 lg:pl-6">
-            <div className="mx-auto max-w-md">
-              <AuthCard nextPath={safeNext} isConfigured={isConfigured} />
-            </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {WALKTHROUGH_STEPS.map((item) => (
+              <div
+                key={item.step}
+                className="paper-surface rounded-2xl px-4 py-3.5"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] font-medium text-[var(--accent-warm)]">
+                    {item.step}
+                  </span>
+                  <h2 className="text-xs font-semibold text-[var(--ink-primary)]">
+                    {item.title}
+                  </h2>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  {item.detail}
+                </p>
+              </div>
+            ))}
           </div>
         </section>
 

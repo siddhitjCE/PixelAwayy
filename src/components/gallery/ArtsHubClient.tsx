@@ -10,6 +10,7 @@ import {
   LogOut,
   ArrowRight,
   Loader2,
+  Pencil,
   RefreshCw,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -17,6 +18,7 @@ import { copyToClipboard, formatRelativeTime } from "@/lib/format";
 import type { ArtworkSummaryDTO, ProfileDTO } from "@/types/pixelaway";
 import { ArtworkThumbnail } from "@/components/gallery/ArtworkThumbnail";
 import { CreateArtworkModal } from "@/components/gallery/CreateArtworkModal";
+import { ProfileSettingsModal } from "@/components/gallery/ProfileSettingsModal";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 
 interface ArtsHubClientProps {
@@ -31,11 +33,13 @@ export function ArtsHubClient({
   initialArtworks,
 }: ArtsHubClientProps) {
   const router = useRouter();
+  const [profile, setProfile] = useState<ProfileDTO>(currentUser);
   const [artworks, setArtworks] =
     useState<ArtworkSummaryDTO[]>(initialArtworks);
   const [filter, setFilter] = useState<HubFilter>("all");
   const [refreshing, setRefreshing] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [inviteInput, setInviteInput] = useState("");
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -174,16 +178,22 @@ export function ArtsHubClient({
               <h1 className="text-xl font-semibold tracking-tight text-[var(--ink-primary)]">
                 Pixel Away
               </h1>
-              <p className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+              <button
+                type="button"
+                onClick={() => setShowProfileModal(true)}
+                className="calm-transition group mt-0.5 flex items-center gap-1.5 rounded-full text-xs text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                title="Edit profile"
+              >
                 <span>Signed in as</span>
                 <span
-                  className="inline-block h-2 w-2 rounded-full"
-                  style={{ backgroundColor: currentUser.avatar_color }}
+                  className="inline-block h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
+                  style={{ backgroundColor: profile.avatar_color }}
                 />
                 <span className="font-medium text-[var(--ink-primary)]">
-                  {currentUser.display_name}
+                  {profile.display_name}
                 </span>
-              </p>
+                <Pencil className="h-3 w-3 opacity-50 transition-opacity group-hover:opacity-100" />
+              </button>
             </div>
           </div>
 
@@ -431,6 +441,16 @@ export function ArtsHubClient({
           onCreated={(artworkId) => {
             setShowCreateModal(false);
             router.push(`/arts/${artworkId}`);
+          }}
+        />
+
+        <ProfileSettingsModal
+          open={showProfileModal}
+          profile={profile}
+          onClose={() => setShowProfileModal(false)}
+          onSaved={(updated) => {
+            setProfile(updated);
+            router.refresh();
           }}
         />
       </div>

@@ -25,9 +25,15 @@ export function TurnSettingsPopover({
   onSave,
 }: TurnSettingsPopoverProps) {
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
 
     function onPointerDown(e: PointerEvent) {
       if (
@@ -40,13 +46,16 @@ export function TurnSettingsPopover({
 
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        e.preventDefault();
         onClose();
+        triggerRef.current?.focus();
       }
     }
 
     window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      window.cancelAnimationFrame(rafId);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
@@ -55,9 +64,11 @@ export function TurnSettingsPopover({
   return (
     <div className="relative" ref={popoverRef}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={onToggle}
         aria-expanded={open}
+        aria-haspopup="dialog"
         className="calm-transition flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
       >
         <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
@@ -65,7 +76,11 @@ export function TurnSettingsPopover({
       </button>
 
       {open && (
-        <div className="animate-gentle-in absolute right-0 mt-2 w-64 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-4 shadow-[var(--shadow-float)]">
+        <div
+          role="dialog"
+          aria-label="Pixels per turn"
+          className="animate-gentle-in absolute right-0 mt-2 w-64 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-4 shadow-[var(--shadow-float)]"
+        >
           <p className="text-xs font-semibold text-[var(--ink-primary)]">
             Pixels per turn
           </p>
@@ -74,6 +89,7 @@ export function TurnSettingsPopover({
           </p>
           <div className="mt-3 flex items-center gap-2">
             <input
+              ref={inputRef}
               type="number"
               min={1}
               max={100}
