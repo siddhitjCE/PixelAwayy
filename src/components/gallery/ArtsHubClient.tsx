@@ -12,6 +12,8 @@ import {
   Loader2,
   Pencil,
   RefreshCw,
+  UserPlus,
+  X,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { copyToClipboard, formatRelativeTime } from "@/lib/format";
@@ -40,6 +42,7 @@ export function ArtsHubClient({
   const [refreshing, setRefreshing] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showJoinBar, setShowJoinBar] = useState(false);
   const [inviteInput, setInviteInput] = useState("");
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -166,7 +169,7 @@ export function ArtsHubClient({
   return (
     <div className="bg-calm-wash min-h-screen">
       <div className="animate-gentle-in mx-auto max-w-6xl px-6 py-8 sm:px-10">
-        <header className="mb-9 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-6">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-6">
           <div className="flex items-center gap-3.5">
             <div className="grid h-10 w-10 grid-cols-2 gap-0.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-1.5 shadow-[var(--shadow-xs)]">
               <span className="rounded-[2px] bg-[#D97757]" />
@@ -200,6 +203,25 @@ export function ArtsHubClient({
           <div className="flex flex-wrap items-center gap-2.5">
             <ThemeSwitcher />
 
+            {artworks.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowJoinBar((v) => !v);
+                  setJoinError(null);
+                }}
+                aria-expanded={showJoinBar}
+                className={`calm-transition flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium ${
+                  showJoinBar
+                    ? "border-[var(--ink-primary)] bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                    : "border-[var(--border-soft)] bg-[var(--bg-paper-glass)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                <UserPlus className="h-4 w-4" />
+                Join
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
@@ -220,43 +242,55 @@ export function ArtsHubClient({
           </div>
         </header>
 
-        <section className="paper-surface mb-8 flex flex-col justify-between gap-4 rounded-3xl p-5 sm:flex-row sm:items-center">
-          <div>
-            <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
-              Join a partner&apos;s canvas
-            </h2>
-            <p className="text-xs text-[var(--ink-secondary)]">
-              Paste an invite link or code someone shared with you.
-            </p>
-          </div>
+        {/* Collapsible join bar for returning artists */}
+        {artworks.length > 0 && showJoinBar && (
+          <section className="paper-surface animate-gentle-in mb-7 flex flex-col justify-between gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:px-5">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
+                Join a partner&apos;s canvas
+              </h2>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                Paste an invite link or code someone shared with you.
+              </p>
+            </div>
 
-          <form
-            onSubmit={handleJoinByCode}
-            className="flex w-full max-w-md items-center gap-2"
-          >
-            <input
-              type="text"
-              value={inviteInput}
-              onChange={(e) => setInviteInput(e.target.value)}
-              placeholder="Invite code or link"
-              className="calm-transition flex-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-3.5 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-placeholder)] focus:border-[var(--accent-warm)] focus:bg-[var(--bg-paper)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-focus-ring)]"
-            />
-            <button
-              type="submit"
-              disabled={joining || !inviteInput.trim()}
-              className="calm-transition flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] disabled:opacity-50"
+            <form
+              onSubmit={handleJoinByCode}
+              className="flex w-full max-w-md items-center gap-2"
             >
-              {joining ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  Join
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
-          </form>
-        </section>
+              <input
+                type="text"
+                autoFocus
+                value={inviteInput}
+                onChange={(e) => setInviteInput(e.target.value)}
+                placeholder="Invite code or link"
+                className="calm-transition flex-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-3.5 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-placeholder)] focus:border-[var(--accent-warm)] focus:bg-[var(--bg-paper)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-focus-ring)]"
+              />
+              <button
+                type="submit"
+                disabled={joining || !inviteInput.trim()}
+                className="calm-transition flex items-center gap-1.5 rounded-xl bg-[var(--btn-primary-bg)] px-4 py-2 text-sm font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)] disabled:opacity-50"
+              >
+                {joining ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    Join
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowJoinBar(false)}
+                className="rounded-xl p-2 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+                aria-label="Close join bar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </form>
+          </section>
+        )}
 
         {joinError && (
           <div className="animate-gentle-in mb-6 rounded-2xl border border-[var(--alert-error-border)] bg-[var(--alert-error-bg)] px-4 py-3 text-sm text-[var(--alert-error-ink)]">
@@ -304,13 +338,13 @@ export function ArtsHubClient({
         )}
 
         {artworks.length === 0 ? (
-          <div className="paper-surface rounded-3xl border-dashed px-6 py-16 text-center">
+          <div className="paper-surface rounded-3xl border-dashed px-6 py-14 text-center">
             <p className="text-base font-medium text-[var(--ink-primary)]">
               No shared canvases yet
             </p>
             <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-[var(--ink-secondary)]">
               Create a fresh pixel sheet and send the invite link to someone you
-              want to paint with, or paste an invite code above.
+              want to paint with, or paste an invite code below.
             </p>
             <button
               type="button"
@@ -320,6 +354,33 @@ export function ArtsHubClient({
               <Plus className="h-4 w-4" />
               Create First Canvas
             </button>
+
+            <form
+              onSubmit={handleJoinByCode}
+              className="mx-auto mt-8 flex max-w-md items-center gap-2 border-t border-[var(--border-subtle)] pt-6"
+            >
+              <input
+                type="text"
+                value={inviteInput}
+                onChange={(e) => setInviteInput(e.target.value)}
+                placeholder="Paste a partner's invite code or link"
+                className="calm-transition flex-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-3.5 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-placeholder)] focus:border-[var(--accent-warm)] focus:bg-[var(--bg-paper)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-focus-ring)]"
+              />
+              <button
+                type="submit"
+                disabled={joining || !inviteInput.trim()}
+                className="calm-transition flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] disabled:opacity-50"
+              >
+                {joining ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    Join
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+            </form>
           </div>
         ) : visibleArtworks.length === 0 ? (
           <div className="paper-surface rounded-3xl px-6 py-12 text-center">
@@ -399,9 +460,10 @@ export function ArtsHubClient({
                   </Link>
 
                   <div className="mt-4 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--ink-muted)]">
-                    <span className="font-mono">
-                      {art.pixels_per_turn} px/turn
-                      {art.turn_number > 0 ? ` · T${art.turn_number}` : ""}
+                    <span>
+                      {art.turn_number > 0
+                        ? `Turn ${art.turn_number}`
+                        : "New canvas"}
                     </span>
 
                     {waitingForPartnerJoin && art.invite_code ? (
@@ -423,10 +485,7 @@ export function ArtsHubClient({
                         )}
                       </button>
                     ) : (
-                      <span>
-                        {art.pixel_count} px
-                        {updatedLabel ? ` · ${updatedLabel}` : ""}
-                      </span>
+                      <span>{updatedLabel || `${art.pixel_count} px`}</span>
                     )}
                   </div>
                 </div>

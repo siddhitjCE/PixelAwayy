@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { Play, X } from "lucide-react";
+import { Play, Sparkles, X } from "lucide-react";
 import { formatRelativeTime } from "@/lib/format";
 import type { PixelHistoryDTO, ProfileDTO } from "@/types/pixelaway";
 
@@ -21,6 +21,8 @@ interface TurnActivityPanelProps {
   currentUser: ProfileDTO;
   partner: ProfileDTO | null;
   latestPartnerTurnNumber: number | null;
+  highlightLastTurn: boolean;
+  onToggleHighlightLastTurn: () => void;
   onFocusPoints: (points: Array<{ x: number; y: number }>) => void;
   onReplayFromTurn: (turnNumber: number) => void;
 }
@@ -32,6 +34,8 @@ export function TurnActivityPanel({
   currentUser,
   partner,
   latestPartnerTurnNumber,
+  highlightLastTurn,
+  onToggleHighlightLastTurn,
   onFocusPoints,
   onReplayFromTurn,
 }: TurnActivityPanelProps) {
@@ -109,6 +113,28 @@ export function TurnActivityPanel({
           <X className="h-4 w-4" />
         </button>
       </div>
+
+      {latestPartnerTurnNumber !== null && (
+        <div className="border-b border-[var(--border-subtle)] px-3 py-2">
+          <button
+            type="button"
+            onClick={onToggleHighlightLastTurn}
+            className={`calm-transition flex w-full items-center justify-between rounded-xl border px-3 py-1.5 text-xs font-medium ${
+              highlightLastTurn
+                ? "border-[var(--badge-active-border)] bg-[var(--badge-active-bg)] text-[var(--badge-active-ink)]"
+                : "border-[var(--border-soft)] bg-[var(--bg-paper)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            <span className="flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5" />
+              Spotlight {partner?.display_name ?? "partner"}&apos;s last turn
+            </span>
+            <span className="text-[10px]">
+              {highlightLastTurn ? "On" : "Off"}
+            </span>
+          </button>
+        </div>
+      )}
 
       <div className="flex-1 space-y-1.5 overflow-y-auto p-2.5">
         {turns.length === 0 ? (

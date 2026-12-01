@@ -75,8 +75,8 @@ export function PixelCanvasStudio({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
-  // Popover for mid-drawing turn-size adjustments
-  const [showTurnSettings, setShowTurnSettings] = useState(false);
+  // Unified Studio menu popover
+  const [showStudioMenu, setShowStudioMenu] = useState(false);
   const [turnLimitDraft, setTurnLimitDraft] = useState(artwork.pixels_per_turn);
   const [savingTurnLimit, setSavingTurnLimit] = useState(false);
 
@@ -212,14 +212,14 @@ export function PixelCanvasStudio({
         stagedPixels.length > 0 &&
         !submitting &&
         conflicts.length === 0 &&
-        !showTurnSettings
+        !showStudioMenu
       ) {
         e.preventDefault();
         void submitTurn(false);
       } else if (
         e.key === "Escape" &&
         conflicts.length === 0 &&
-        !showTurnSettings &&
+        !showStudioMenu &&
         !activityOpen
       ) {
         setStagedPixels((prev) => {
@@ -244,7 +244,7 @@ export function PixelCanvasStudio({
   }, [
     soundEnabled,
     conflicts.length,
-    showTurnSettings,
+    showStudioMenu,
     activityOpen,
     replayOpen,
     isMyTurn,
@@ -358,12 +358,25 @@ export function PixelCanvasStudio({
     setFocusRequest({ points: latestPartnerTurn.points, id: Date.now() });
   }, [latestPartnerTurn]);
 
+  const handleToggleHighlightLastTurn = useCallback(() => {
+    setHighlightLastTurn((prev) => {
+      const next = !prev;
+      if (next && latestPartnerTurn) {
+        setFocusRequest({
+          points: latestPartnerTurn.points,
+          id: Date.now(),
+        });
+      }
+      return next;
+    });
+  }, [latestPartnerTurn]);
+
   async function handleSaveTurnLimit() {
     setSavingTurnLimit(true);
     setErrorMsg(null);
     try {
       await updatePixelsPerTurn(turnLimitDraft);
-      setShowTurnSettings(false);
+      setShowStudioMenu(false);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Could not update turn size"
@@ -408,27 +421,13 @@ export function PixelCanvasStudio({
         onCopyInvite={handleCopyInvite}
         soundEnabled={soundEnabled}
         onToggleSound={handleToggleSound}
-        latestPartnerTurn={latestPartnerTurn}
-        highlightLastTurn={highlightLastTurn}
-        onToggleHighlightLastTurn={() => {
-          setHighlightLastTurn((prev) => {
-            const next = !prev;
-            if (next && latestPartnerTurn) {
-              setFocusRequest({
-                points: latestPartnerTurn.points,
-                id: Date.now(),
-              });
-            }
-            return next;
-          });
-        }}
         activityOpen={activityOpen}
         onToggleActivity={() => setActivityOpen((v) => !v)}
         turnLimitDraft={turnLimitDraft}
         onChangeTurnLimitDraft={setTurnLimitDraft}
-        showTurnSettings={showTurnSettings}
-        onToggleTurnSettings={() => setShowTurnSettings((v) => !v)}
-        onCloseTurnSettings={() => setShowTurnSettings(false)}
+        showStudioMenu={showStudioMenu}
+        onToggleStudioMenu={() => setShowStudioMenu((v) => !v)}
+        onCloseStudioMenu={() => setShowStudioMenu(false)}
         savingTurnLimit={savingTurnLimit}
         onSaveTurnLimit={handleSaveTurnLimit}
         replayOpen={replayOpen}
@@ -483,6 +482,8 @@ export function PixelCanvasStudio({
             currentUser={currentUser}
             partner={partner}
             latestPartnerTurnNumber={latestPartnerTurn?.turnNumber ?? null}
+            highlightLastTurn={highlightLastTurn}
+            onToggleHighlightLastTurn={handleToggleHighlightLastTurn}
             onFocusPoints={(points) =>
               setFocusRequest({ points, id: Date.now() })
             }

@@ -1,36 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import { Maximize2 } from "lucide-react";
 import { STUDIO_PALETTE } from "@/lib/palette";
 import { getSoundEnabled, playPixelChime, playUndoChime } from "@/lib/calmAudio";
 
-// Coordinates centered around (0, 0) so expanding the sheet keeps the sprout centered
-const SEED_PATTERN: Record<string, string> = {
-  "-1,-2": "#6B8F71",
-  "0,-2": "#6B8F71",
-  "1,-2": "#9BB89F",
-  "-2,-1": "#6B8F71",
-  "-1,-1": "#9BB89F",
-  "0,-1": "#E9C46A",
-  "1,-1": "#6B8F71",
-  "2,-1": "#9BB89F",
-  "-1,0": "#D97757",
-  "0,0": "#E5987E",
-  "1,0": "#D97757",
-  "0,1": "#8D5B4C",
-  "0,2": "#8D5B4C",
-  "0,3": "#8D5B4C",
-  "-2,3": "#6B8F71",
-  "-1,3": "#9BB89F",
-  "1,3": "#6B8F71",
-  "-3,4": "#E6DFD5",
-  "-2,4": "#E6DFD5",
-  "-1,4": "#E6DFD5",
-  "0,4": "#E6DFD5",
-  "1,4": "#E6DFD5",
-  "2,4": "#E6DFD5",
-  "3,4": "#E6DFD5",
+interface PreviewCell {
+  color: string;
+  author: "You" | "Sam";
+}
+
+const SEED_CELLS: Record<string, PreviewCell> = {
+  "4,3": { color: "#6B8F71", author: "Sam" },
+  "5,3": { color: "#6B8F71", author: "Sam" },
+  "6,3": { color: "#9BB89F", author: "You" },
+  "3,4": { color: "#6B8F71", author: "Sam" },
+  "4,4": { color: "#9BB89F", author: "You" },
+  "5,4": { color: "#E9C46A", author: "Sam" },
+  "6,4": { color: "#6B8F71", author: "You" },
+  "7,4": { color: "#9BB89F", author: "Sam" },
+  "4,5": { color: "#D97757", author: "You" },
+  "5,5": { color: "#E5987E", author: "Sam" },
+  "6,5": { color: "#D97757", author: "You" },
+  "5,6": { color: "#8D5B4C", author: "Sam" },
+  "5,7": { color: "#8D5B4C", author: "You" },
+  "5,8": { color: "#8D5B4C", author: "Sam" },
+  "3,8": { color: "#6B8F71", author: "You" },
+  "4,8": { color: "#9BB89F", author: "Sam" },
+  "6,8": { color: "#6B8F71", author: "You" },
+  "2,9": { color: "#E6DFD5", author: "Sam" },
+  "3,9": { color: "#E6DFD5", author: "Sam" },
+  "4,9": { color: "#E6DFD5", author: "Sam" },
+  "5,9": { color: "#E6DFD5", author: "Sam" },
+  "6,9": { color: "#E6DFD5", author: "Sam" },
+  "7,9": { color: "#E6DFD5", author: "Sam" },
+  "8,9": { color: "#E6DFD5", author: "Sam" },
 };
 
 const QUICK_SWATCHES = [
@@ -42,23 +45,18 @@ const QUICK_SWATCHES = [
   STUDIO_PALETTE[0],
 ];
 
-const GRID_RADII = [5, 6, 7] as const; // 11x11, 13x13, 15x15
-
 export function LandingPreviewGrid() {
-  const [cells, setCells] = useState<Record<string, string>>(SEED_PATTERN);
+  const [cells, setCells] = useState<Record<string, PreviewCell>>(SEED_CELLS);
   const [activeColor, setActiveColor] = useState<string>(QUICK_SWATCHES[0]);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [recentKey, setRecentKey] = useState<string | null>(null);
-  const [turnCount, setTurnCount] = useState(0);
-  const [radiusIdx, setRadiusIdx] = useState(0);
-
-  const radius = GRID_RADII[radiusIdx];
-  const gridSize = radius * 2 + 1;
-  const isPlayerOne = turnCount % 2 === 0;
+  const [placedCount, setPlacedCount] = useState(0);
 
   function handleCellClick(x: number, y: number) {
     const key = `${x},${y}`;
-    const isRemoving = cells[key] === activeColor;
+    const existing = cells[key];
+    const isRemoving =
+      existing?.author === "You" && existing.color === activeColor;
     const soundOn = getSoundEnabled();
 
     if (isRemoving) {
@@ -72,49 +70,56 @@ export function LandingPreviewGrid() {
       if (isRemoving) {
         delete next[key];
       } else {
-        next[key] = activeColor;
+        next[key] = { color: activeColor, author: "You" };
       }
       return next;
     });
 
-    setTurnCount((t) => t + 1);
+    if (!isRemoving) {
+      setPlacedCount((c) => c + 1);
+    }
+
     setRecentKey(key);
     window.setTimeout(() => {
       setRecentKey((curr) => (curr === key ? null : curr));
     }, 450);
   }
 
+  const hoveredCell = hoveredKey ? cells[hoveredKey] : null;
+  const statusText =
+    placedCount === 0
+      ? "Sam left a bud · Tap to add yours"
+      : "You added a mark · One turn at a time";
+
   return (
-    <div className="paper-surface rounded-3xl p-5">
-      <div className="mb-3 flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
+    <div className="paper-surface rounded-3xl p-4">
+      <div className="mb-2.5 flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)]">
         <span className="font-medium text-[var(--ink-primary)]">
           Shared Canvas Preview
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px]">
+        <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
           <span
-            className="h-1.5 w-1.5 rounded-full transition-colors duration-300"
+            className="animate-breathe h-1.5 w-1.5 rounded-full"
             style={{
-              backgroundColor: isPlayerOne ? "#D97757" : "#6B8F71",
+              backgroundColor:
+                placedCount === 0 ? "var(--accent-sage)" : "var(--accent-warm)",
             }}
           />
-          {turnCount === 0
-            ? "Tap any square"
-            : isPlayerOne
-              ? `Turn ${turnCount + 1} · Player 1`
-              : `Turn ${turnCount + 1} · Player 2`}
+          {placedCount === 0 ? "Your turn" : "Waiting for Sam"}
         </span>
       </div>
 
       <div
-        className="grid gap-[2px] rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-preview-well)] p-2 transition-all duration-300"
-        style={{ gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` }}
+        className="grid gap-[2px] rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-preview-well)] p-1.5"
+        style={{ gridTemplateColumns: "repeat(11, minmax(0, 1fr))" }}
         onMouseLeave={() => setHoveredKey(null)}
       >
-        {Array.from({ length: gridSize * gridSize }).map((_, idx) => {
-          const x = (idx % gridSize) - radius;
-          const y = Math.floor(idx / gridSize) - radius;
+        {Array.from({ length: 11 * 11 }).map((_, idx) => {
+          const x = idx % 11;
+          const y = Math.floor(idx / 11);
           const key = `${x},${y}`;
-          const color = cells[key] ?? "var(--bg-preview-empty)";
+          const cell = cells[key];
+          const color = cell?.color ?? "var(--bg-preview-empty)";
           const isHovered = hoveredKey === key;
           const isRecent = recentKey === key;
 
@@ -132,7 +137,7 @@ export function LandingPreviewGrid() {
               }`}
               style={{ backgroundColor: color }}
             >
-              {isHovered && cells[key] !== activeColor && (
+              {isHovered && cell?.color !== activeColor && (
                 <span
                   className="pointer-events-none absolute inset-0 rounded-[3px] opacity-40 transition-opacity duration-200"
                   style={{ backgroundColor: activeColor }}
@@ -143,15 +148,15 @@ export function LandingPreviewGrid() {
         })}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
           {QUICK_SWATCHES.map((swatch) => (
             <button
               key={swatch}
               type="button"
               onClick={() => setActiveColor(swatch)}
               aria-label={`Select color ${swatch}`}
-              className={`calm-transition h-6 w-6 rounded-full border ${
+              className={`calm-transition h-5 w-5 rounded-full border ${
                 activeColor === swatch
                   ? "scale-110 border-[var(--ink-primary)] ring-2 ring-[var(--ink-primary)]/20"
                   : "border-[var(--border-soft)] hover:scale-105"
@@ -160,18 +165,9 @@ export function LandingPreviewGrid() {
             />
           ))}
         </div>
-
-        <button
-          type="button"
-          onClick={() => setRadiusIdx((i) => (i + 1) % GRID_RADII.length)}
-          className="calm-transition inline-flex items-center gap-1 rounded-full border border-[var(--border-soft)] bg-[var(--bg-input)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-          title="Expand preview sheet"
-        >
-          <Maximize2 className="h-3 w-3" />
-          <span className="font-mono">
-            {gridSize}×{gridSize}
-          </span>
-        </button>
+        <span className="truncate text-[11px] text-[var(--ink-secondary)]">
+          {hoveredCell ? `Placed by ${hoveredCell.author}` : statusText}
+        </span>
       </div>
     </div>
   );

@@ -22,10 +22,12 @@ export function ThemeManagerModal({ open, onClose }: ThemeManagerModalProps) {
   const { theme, setTheme } = useTheme();
   const [collection, setCollection] = useState<"All" | ThemeCollection>("All");
 
+  const showCollectionTabs = THEMES.length > 4;
+
   const visibleThemes = useMemo(() => {
-    if (collection === "All") return THEMES;
+    if (!showCollectionTabs || collection === "All") return THEMES;
     return THEMES.filter((item) => item.collection === collection);
-  }, [collection]);
+  }, [collection, showCollectionTabs]);
 
   function handleEquip(id: ThemeId) {
     if (id !== theme) {
@@ -67,23 +69,25 @@ export function ThemeManagerModal({ open, onClose }: ThemeManagerModalProps) {
         </button>
       </div>
 
-      {/* Collection Tabs */}
-      <div className="mb-5 flex flex-wrap items-center gap-1.5">
-        {THEME_COLLECTIONS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setCollection(tab)}
-            className={`calm-transition rounded-full border px-3 py-1 text-xs font-medium ${
-              collection === tab
-                ? "border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]"
-                : "border-[var(--border-soft)] bg-[var(--bg-input)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
+      {/* Collection Tabs (shown once more themes are added) */}
+      {showCollectionTabs && (
+        <div className="mb-5 flex flex-wrap items-center gap-1.5">
+          {THEME_COLLECTIONS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setCollection(tab)}
+              className={`calm-transition rounded-full border px-3 py-1 text-xs font-medium ${
+                collection === tab
+                  ? "border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]"
+                  : "border-[var(--border-soft)] bg-[var(--bg-input)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Theme Cosmetic Cards */}
       <div className="grid gap-4 sm:grid-cols-2">

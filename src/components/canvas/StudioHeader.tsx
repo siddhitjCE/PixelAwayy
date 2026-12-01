@@ -1,60 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Check,
-  Copy,
-  Download,
-  History,
-  Play,
-  RefreshCw,
-  Sparkles,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
-import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
-import { TurnSettingsPopover } from "@/components/canvas/TurnSettingsPopover";
-import { isDarkHex, type RecentTurnInfo } from "@/components/canvas/studioUtils";
+import { ArrowLeft, Check, Copy, History, Play, RefreshCw } from "lucide-react";
+import { StudioSettingsMenu } from "@/components/canvas/StudioSettingsMenu";
+import { isDarkHex } from "@/components/canvas/studioUtils";
 import type { RealtimeStatus } from "@/hooks/useArtworkStudio";
 import type { ArtworkDetailDTO, ProfileDTO } from "@/types/pixelaway";
 
-interface PlayerChipProps {
+function AvatarDot({
+  profile,
+  online,
+}: {
   profile: ProfileDTO;
-  label: string;
-  activeTurn: boolean;
   online?: boolean;
-}
-
-function PlayerChip({ profile, label, activeTurn, online }: PlayerChipProps) {
+}) {
   const initial = (profile.display_name.trim()[0] ?? "A").toUpperCase();
   const darkAvatar = isDarkHex(profile.avatar_color);
 
   return (
     <span
-      className={`calm-transition inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2.5 text-[11px] font-medium ${
-        activeTurn
-          ? "border-[var(--accent-sage)]/55 bg-[var(--badge-turn-bg)] text-[var(--badge-turn-ink)]"
-          : "border-[var(--border-soft)] bg-[var(--bg-paper)] text-[var(--ink-secondary)]"
-      }`}
+      className="relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold"
+      style={{
+        backgroundColor: profile.avatar_color,
+        color: darkAvatar ? "#FFFDF9" : "#2B2824",
+      }}
       title={online ? `${profile.display_name} is here` : profile.display_name}
     >
-      <span
-        className="relative flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
-        style={{
-          backgroundColor: profile.avatar_color,
-          color: darkAvatar ? "#FFFDF9" : "#2B2824",
-        }}
-      >
-        {initial}
-        {online && (
-          <span
-            className="animate-breathe absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[var(--bg-paper)] bg-[var(--accent-sage)]"
-            aria-label="Online"
-          />
-        )}
-      </span>
-      <span className="max-w-[84px] truncate">{label}</span>
+      {initial}
+      {online && (
+        <span
+          className="animate-breathe absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[var(--bg-paper)] bg-[var(--accent-sage)]"
+          aria-label="Partner is online"
+        />
+      )}
     </span>
   );
 }
@@ -71,16 +49,13 @@ interface StudioHeaderProps {
   onCopyInvite: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
-  latestPartnerTurn: RecentTurnInfo | null;
-  highlightLastTurn: boolean;
-  onToggleHighlightLastTurn: () => void;
   activityOpen: boolean;
   onToggleActivity: () => void;
   turnLimitDraft: number;
   onChangeTurnLimitDraft: (val: number) => void;
-  showTurnSettings: boolean;
-  onToggleTurnSettings: () => void;
-  onCloseTurnSettings: () => void;
+  showStudioMenu: boolean;
+  onToggleStudioMenu: () => void;
+  onCloseStudioMenu: () => void;
   savingTurnLimit: boolean;
   onSaveTurnLimit: () => void;
   replayOpen: boolean;
@@ -100,23 +75,20 @@ export function StudioHeader({
   onCopyInvite,
   soundEnabled,
   onToggleSound,
-  latestPartnerTurn,
-  highlightLastTurn,
-  onToggleHighlightLastTurn,
   activityOpen,
   onToggleActivity,
   turnLimitDraft,
   onChangeTurnLimitDraft,
-  showTurnSettings,
-  onToggleTurnSettings,
-  onCloseTurnSettings,
+  showStudioMenu,
+  onToggleStudioMenu,
+  onCloseStudioMenu,
   savingTurnLimit,
   onSaveTurnLimit,
   replayOpen,
   onToggleReplay,
   onExportPng,
 }: StudioHeaderProps) {
-  let turnLabel = "Waiting for partner to join";
+  let turnLabel = "Waiting for partner";
   let turnPillClass =
     "bg-[var(--badge-neutral-bg)] text-[var(--badge-neutral-ink)] border-[var(--badge-neutral-border)]";
   if (isMyTurn) {
@@ -131,7 +103,8 @@ export function StudioHeader({
 
   return (
     <header className="calm-transition relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-2.5 backdrop-blur-md sm:px-6">
-      <div className="flex flex-wrap items-center gap-3">
+      {/* Left: Navigation & Canvas Title */}
+      <div className="flex items-center gap-3">
         <Link
           href="/arts"
           className="calm-transition flex items-center gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
@@ -140,90 +113,33 @@ export function StudioHeader({
           Canvases
         </Link>
 
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="max-w-[160px] truncate text-sm font-semibold text-[var(--ink-primary)] sm:max-w-xs sm:text-base">
-              {artwork.title}
-            </h1>
-            <span className="hidden font-mono text-xs text-[var(--ink-muted)] sm:inline">
-              {artwork.pixel_count} px
-            </span>
-          </div>
-
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-            <PlayerChip
-              profile={currentUser}
-              label="You"
-              activeTurn={isMyTurn}
-            />
-            {partner ? (
-              <PlayerChip
-                profile={partner}
-                label={
-                  partnerOnline
-                    ? `${partner.display_name} · here`
-                    : partner.display_name
-                }
-                activeTurn={
-                  !isMyTurn && artwork.current_turn_user_id === partner.id
-                }
-                online={partnerOnline}
-              />
-            ) : (
-              <span className="inline-flex items-center rounded-full border border-dashed border-[var(--border-strong)] px-2.5 py-0.5 text-[11px] text-[var(--ink-muted)]">
-                No partner yet
-              </span>
-            )}
-          </div>
-        </div>
+        <h1 className="max-w-[160px] truncate text-sm font-semibold text-[var(--ink-primary)] sm:max-w-xs sm:text-base">
+          {artwork.title}
+        </h1>
       </div>
 
+      {/* Center: Unified Two-Player Turn Pill */}
       <div className="flex flex-wrap items-center gap-2">
-        {/* Realtime connection indicator */}
-        {realtimeStatus === "reconnecting" ? (
-          <button
-            type="button"
-            onClick={onRefreshArtwork}
-            className="calm-transition inline-flex items-center gap-1.5 rounded-full border border-[var(--alert-warn-border)] bg-[var(--alert-warn-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--alert-warn-ink)]"
-            title="Realtime reconnecting — click to refresh"
-          >
-            <RefreshCw className="h-3 w-3 animate-spin" />
-            Syncing
-          </button>
-        ) : (
-          <span
-            className="hidden items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-paper)] px-2.5 py-1 text-[11px] text-[var(--ink-muted)] lg:inline-flex"
-            title={
-              realtimeStatus === "live"
-                ? "Realtime sync active"
-                : "Connecting to realtime sync"
-            }
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                realtimeStatus === "live"
-                  ? "bg-[var(--accent-sage)]"
-                  : "bg-[var(--ink-muted)] opacity-60"
-              }`}
-            />
-            {realtimeStatus === "live" ? "Live" : "Connecting"}
-          </span>
-        )}
-
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${turnPillClass}`}
+        <div
+          className={`calm-transition inline-flex items-center gap-2 rounded-full border py-1 pl-1.5 pr-3 text-xs font-medium ${turnPillClass}`}
         >
-          {isMyTurn && (
-            <span className="animate-breathe h-1.5 w-1.5 rounded-full bg-[var(--accent-sage)]" />
-          )}
-          {turnLabel}
-        </span>
+          <div className="flex items-center -space-x-1">
+            <AvatarDot profile={currentUser} />
+            {partner && <AvatarDot profile={partner} online={partnerOnline} />}
+          </div>
+          <span className="inline-flex items-center gap-1.5">
+            {isMyTurn && (
+              <span className="animate-breathe h-1.5 w-1.5 rounded-full bg-[var(--accent-sage)]" />
+            )}
+            {turnLabel}
+          </span>
+        </div>
 
         {!artwork.partner_id && artwork.invite_code && (
           <button
             type="button"
             onClick={onCopyInvite}
-            className="calm-transition flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+            className="calm-transition flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
           >
             {copiedInvite ? (
               <>
@@ -233,46 +149,27 @@ export function StudioHeader({
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" />
-                Copy invite link
+                Copy invite
               </>
             )}
           </button>
         )}
 
-        {latestPartnerTurn && !replayOpen && (
+        {realtimeStatus === "reconnecting" && (
           <button
             type="button"
-            onClick={onToggleHighlightLastTurn}
-            className={`calm-transition flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium ${
-              highlightLastTurn
-                ? "border-[var(--badge-active-border)] bg-[var(--badge-active-bg)] text-[var(--badge-active-ink)]"
-                : "border-[var(--border-soft)] bg-[var(--bg-paper)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
-            }`}
-            title={`Highlight ${partner?.display_name ?? "partner"}'s last turn (${latestPartnerTurn.count} px)`}
+            onClick={onRefreshArtwork}
+            className="calm-transition inline-flex items-center gap-1.5 rounded-full border border-[var(--alert-warn-border)] bg-[var(--alert-warn-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--alert-warn-ink)]"
+            title="Realtime reconnecting — click to refresh"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Last turn</span>
+            <RefreshCw className="h-3 w-3 animate-spin" />
+            Syncing
           </button>
         )}
+      </div>
 
-        <ThemeSwitcher compact />
-
-        <button
-          type="button"
-          onClick={onToggleSound}
-          className="calm-transition rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
-          title={soundEnabled ? "Mute gentle sounds" : "Enable gentle sounds"}
-          aria-label={
-            soundEnabled ? "Mute gentle sounds" : "Enable gentle sounds"
-          }
-        >
-          {soundEnabled ? (
-            <Volume2 className="h-3.5 w-3.5" />
-          ) : (
-            <VolumeX className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
-          )}
-        </button>
-
+      {/* Right: Turns, Replay, & Unified Studio Menu */}
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onToggleActivity}
@@ -289,17 +186,6 @@ export function StudioHeader({
           <span className="hidden sm:inline">Turns</span>
         </button>
 
-        <TurnSettingsPopover
-          pixelsPerTurn={artwork.pixels_per_turn}
-          turnLimitDraft={turnLimitDraft}
-          onChangeTurnLimitDraft={onChangeTurnLimitDraft}
-          open={showTurnSettings}
-          onToggle={onToggleTurnSettings}
-          onClose={onCloseTurnSettings}
-          saving={savingTurnLimit}
-          onSave={onSaveTurnLimit}
-        />
-
         <button
           type="button"
           onClick={onToggleReplay}
@@ -314,15 +200,19 @@ export function StudioHeader({
           Replay
         </button>
 
-        <button
-          type="button"
-          onClick={onExportPng}
-          className="calm-transition flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-          title="Download PNG"
-        >
-          <Download className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-          PNG
-        </button>
+        <StudioSettingsMenu
+          pixelsPerTurn={artwork.pixels_per_turn}
+          turnLimitDraft={turnLimitDraft}
+          onChangeTurnLimitDraft={onChangeTurnLimitDraft}
+          open={showStudioMenu}
+          onToggle={onToggleStudioMenu}
+          onClose={onCloseStudioMenu}
+          savingTurnLimit={savingTurnLimit}
+          onSaveTurnLimit={onSaveTurnLimit}
+          soundEnabled={soundEnabled}
+          onToggleSound={onToggleSound}
+          onExportPng={onExportPng}
+        />
       </div>
     </header>
   );
