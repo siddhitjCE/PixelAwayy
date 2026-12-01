@@ -57,10 +57,16 @@ export function LandingPreviewGrid() {
       playPixelChime(x, y, soundOn);
     }
 
-    setCells((prev) => ({
-      ...prev,
-      [key]: isRemoving ? "#FFFDF9" : activeColor,
-    }));
+    setCells((prev) => {
+      const next = { ...prev };
+      if (isRemoving) {
+        delete next[key];
+      } else {
+        next[key] = activeColor;
+      }
+      return next;
+    });
+
     setRecentKey(key);
     window.setTimeout(() => {
       setRecentKey((curr) => (curr === key ? null : curr));
@@ -69,13 +75,15 @@ export function LandingPreviewGrid() {
 
   return (
     <div className="paper-surface rounded-3xl p-5">
-      <div className="mb-3.5 flex items-center justify-between text-xs text-[#6E675F]">
-        <span className="font-medium text-[#2B2824]">Shared Canvas Preview</span>
+      <div className="mb-3.5 flex items-center justify-between text-xs text-[var(--ink-secondary)]">
+        <span className="font-medium text-[var(--ink-primary)]">
+          Shared Canvas Preview
+        </span>
         <span>Tap any square</span>
       </div>
 
       <div
-        className="grid gap-[2px] rounded-2xl border border-[#E6DFD5]/90 bg-[#EFE9DF]/85 p-2"
+        className="grid gap-[2px] rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-preview-well)] p-2"
         style={{ gridTemplateColumns: "repeat(11, minmax(0, 1fr))" }}
         onMouseLeave={() => setHoveredKey(null)}
       >
@@ -83,7 +91,7 @@ export function LandingPreviewGrid() {
           const x = idx % 11;
           const y = Math.floor(idx / 11);
           const key = `${x},${y}`;
-          const color = cells[key] ?? "#FFFDF9";
+          const color = cells[key] ?? "var(--bg-preview-empty)";
           const isHovered = hoveredKey === key;
           const isRecent = recentKey === key;
 
@@ -95,11 +103,13 @@ export function LandingPreviewGrid() {
               onMouseEnter={() => setHoveredKey(key)}
               aria-label={`Preview pixel ${x},${y}`}
               className={`relative aspect-square w-full rounded-[3px] transition-all duration-300 ease-out focus:outline-none ${
-                isRecent ? "scale-95 ring-2 ring-[#2B2824]/25" : "hover:scale-95"
+                isRecent
+                  ? "scale-95 ring-2 ring-[var(--ink-primary)]/30"
+                  : "hover:scale-95"
               }`}
               style={{ backgroundColor: color }}
             >
-              {isHovered && color !== activeColor && (
+              {isHovered && cells[key] !== activeColor && (
                 <span
                   className="pointer-events-none absolute inset-0 rounded-[3px] opacity-40 transition-opacity duration-200"
                   style={{ backgroundColor: activeColor }}
@@ -120,14 +130,16 @@ export function LandingPreviewGrid() {
               aria-label={`Select color ${swatch}`}
               className={`calm-transition h-6 w-6 rounded-full border ${
                 activeColor === swatch
-                  ? "scale-110 border-[#2B2824] ring-2 ring-[#2B2824]/15"
-                  : "border-[#E6DFD5] hover:scale-105"
+                  ? "scale-110 border-[var(--ink-primary)] ring-2 ring-[var(--ink-primary)]/20"
+                  : "border-[var(--border-soft)] hover:scale-105"
               }`}
               style={{ backgroundColor: swatch }}
             />
           ))}
         </div>
-        <span className="text-xs text-[#6E675F]">One turn at a time</span>
+        <span className="text-xs text-[var(--ink-secondary)]">
+          One turn at a time
+        </span>
       </div>
     </div>
   );

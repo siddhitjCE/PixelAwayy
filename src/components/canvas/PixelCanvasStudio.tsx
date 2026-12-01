@@ -324,7 +324,7 @@ export function PixelCanvasStudio({
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#FAF7F2]">
+    <div className="flex h-screen flex-col overflow-hidden bg-[var(--bg-canvas)]">
       <StudioHeader
         artwork={artwork}
         partner={partner}

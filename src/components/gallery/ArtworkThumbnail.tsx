@@ -76,7 +76,7 @@ export function ArtworkThumbnail({
   return (
     <canvas
       ref={canvasRef}
-      className="pixelated h-full w-full rounded-xl border border-[#E6DFD5] object-contain"
+      className="pixelated h-full w-full rounded-xl border border-[var(--border-soft)] object-contain"
     />
   );
 }

@@ -754,23 +754,23 @@ export function CanvasViewport({
 
       {/* Top-left Coordinate & Zoom Controls */}
       <div className="pointer-events-none absolute left-4 top-4 flex flex-col gap-2">
-        <div className="pointer-events-auto flex items-center gap-1 rounded-2xl border border-[#E6DFD5] bg-[#FFFDF9]/90 p-1 shadow-[var(--shadow-soft)] backdrop-blur-md">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] p-1 shadow-[var(--shadow-soft)] backdrop-blur-md">
           <button
             type="button"
             onClick={() => zoomBy(0.8)}
-            className="calm-transition rounded-xl p-1.5 text-[#6E675F] hover:bg-[#FAF7F2] hover:text-[#2B2824]"
+            className="calm-transition rounded-xl p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
             title="Zoom out"
             aria-label="Zoom out"
           >
             <ZoomOut className="h-4 w-4" />
           </button>
-          <span className="min-w-[46px] text-center font-mono text-xs text-[#2B2824]">
+          <span className="min-w-[46px] text-center font-mono text-xs text-[var(--ink-primary)]">
             {Math.round(camera.zoom * 10) / 10}x
           </span>
           <button
             type="button"
             onClick={() => zoomBy(1.25)}
-            className="calm-transition rounded-xl p-1.5 text-[#6E675F] hover:bg-[#FAF7F2] hover:text-[#2B2824]"
+            className="calm-transition rounded-xl p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
             title="Zoom in"
             aria-label="Zoom in"
           >
@@ -779,7 +779,7 @@ export function CanvasViewport({
           <button
             type="button"
             onClick={() => fitToArtwork(false)}
-            className="calm-transition rounded-xl p-1.5 text-[#6E675F] hover:bg-[#FAF7F2] hover:text-[#2B2824]"
+            className="calm-transition rounded-xl p-1.5 text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
             title="Center artwork"
             aria-label="Center artwork"
           >
@@ -790,8 +790,8 @@ export function CanvasViewport({
             onClick={onToggleGrid}
             className={`calm-transition rounded-xl p-1.5 ${
               showGrid
-                ? "bg-[#F2ECE3] text-[#2B2824]"
-                : "text-[#8C847A] hover:bg-[#FAF7F2]"
+                ? "bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                : "text-[var(--ink-muted)] hover:bg-[var(--bg-hover)]"
             }`}
             title="Toggle grid (G)"
             aria-label="Toggle grid"
@@ -801,7 +801,7 @@ export function CanvasViewport({
         </div>
 
         {hoverCell && (
-          <div className="w-fit rounded-xl border border-[#E6DFD5] bg-[#FFFDF9]/88 px-2.5 py-1 font-mono text-[11px] text-[#6E675F] backdrop-blur-md">
+          <div className="w-fit rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-secondary)] backdrop-blur-md">
             ({hoverCell.x}, {hoverCell.y})
             {hoverInfo ? ` · ${hoverInfo}` : ""}
           </div>
@@ -813,23 +813,23 @@ export function CanvasViewport({
         <button
           type="button"
           onClick={() => fitToArtwork(false)}
-          className="animate-gentle-in calm-transition absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#E6DFD5] bg-[#FFFDF9]/92 px-4 py-1.5 text-xs font-medium text-[#2B2824] shadow-[var(--shadow-soft)] backdrop-blur-md hover:bg-white"
+          className="animate-gentle-in calm-transition absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-1.5 text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-soft)] backdrop-blur-md hover:bg-[var(--bg-paper)]"
         >
-          <Compass className="h-3.5 w-3.5 text-[#D97757]" />
+          <Compass className="h-3.5 w-3.5 text-[var(--accent-warm)]" />
           Center artwork
         </button>
       )}
 
       {/* Gentle empty-canvas hint */}
       {pixels.length === 0 && stagedPixels.length === 0 && !replayOpen && (
-        <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#E6DFD5] bg-[#FFFDF9]/90 px-4 py-1.5 text-xs text-[#6E675F] shadow-[var(--shadow-soft)] backdrop-blur-md">
+        <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-1.5 text-xs text-[var(--ink-secondary)] shadow-[var(--shadow-soft)] backdrop-blur-md">
           Click any square to begin · Pan anywhere to grow your sheet
         </div>
       )}
 
       {/* Inline Notice / Error */}
       {errorMsg && (
-        <div className="animate-gentle-in absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-2xl border border-[#C95D63]/35 bg-[#FFFDF9] px-4 py-2 text-xs font-medium text-[#9E3A40] shadow-[var(--shadow-float)]">
+        <div className="animate-gentle-in absolute left-1/2 top-4 z-20 -translate-x-1/2 rounded-2xl border border-[var(--alert-error-border)] bg-[var(--alert-error-bg)] px-4 py-2 text-xs font-medium text-[var(--alert-error-ink)] shadow-[var(--shadow-float)]">
           {errorMsg}
         </div>
       )}

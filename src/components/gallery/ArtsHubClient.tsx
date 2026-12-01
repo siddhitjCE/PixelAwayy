@@ -17,6 +17,7 @@ import { copyToClipboard, formatRelativeTime } from "@/lib/format";
 import type { ArtworkSummaryDTO, ProfileDTO } from "@/types/pixelaway";
 import { ArtworkThumbnail } from "@/components/gallery/ArtworkThumbnail";
 import { CreateArtworkModal } from "@/components/gallery/CreateArtworkModal";
+import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 
 interface ArtsHubClientProps {
   currentUser: ProfileDTO;
@@ -149,7 +150,9 @@ export function ArtsHubClient({
     const url = `${window.location.origin}/invite/${inviteCode}`;
     const ok = await copyToClipboard(url);
     if (!ok) {
-      setJoinError("Could not copy invite link automatically. Please open the canvas to copy it.");
+      setJoinError(
+        "Could not copy invite link automatically. Please open the canvas to copy it."
+      );
       return;
     }
     setCopiedId(artworkId);
@@ -159,25 +162,25 @@ export function ArtsHubClient({
   return (
     <div className="bg-calm-wash min-h-screen">
       <div className="animate-gentle-in mx-auto max-w-6xl px-6 py-8 sm:px-10">
-        <header className="mb-9 flex flex-wrap items-center justify-between gap-4 border-b border-[#E6DFD5]/80 pb-6">
+        <header className="mb-9 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-6">
           <div className="flex items-center gap-3.5">
-            <div className="grid h-10 w-10 grid-cols-2 gap-0.5 rounded-xl border border-[#E6DFD5] bg-[#FFFDF9] p-1.5 shadow-xs">
+            <div className="grid h-10 w-10 grid-cols-2 gap-0.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-1.5 shadow-[var(--shadow-xs)]">
               <span className="rounded-[2px] bg-[#D97757]" />
               <span className="rounded-[2px] bg-[#E9C46A]" />
               <span className="rounded-[2px] bg-[#6B8F71]" />
               <span className="rounded-[2px] bg-[#5E81AC]" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold tracking-tight text-[#2B2824]">
+              <h1 className="text-xl font-semibold tracking-tight text-[var(--ink-primary)]">
                 Pixel Away
               </h1>
-              <p className="flex items-center gap-1.5 text-xs text-[#6E675F]">
+              <p className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
                 <span>Signed in as</span>
                 <span
                   className="inline-block h-2 w-2 rounded-full"
                   style={{ backgroundColor: currentUser.avatar_color }}
                 />
-                <span className="font-medium text-[#2B2824]">
+                <span className="font-medium text-[var(--ink-primary)]">
                   {currentUser.display_name}
                 </span>
               </p>
@@ -185,10 +188,12 @@ export function ArtsHubClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <ThemeSwitcher />
+
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
-              className="calm-transition flex items-center gap-2 rounded-xl bg-[#2B2824] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#3F3B36] active:scale-[0.99]"
+              className="calm-transition flex items-center gap-2 rounded-xl bg-[var(--btn-primary-bg)] px-4 py-2.5 text-sm font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.99]"
             >
               <Plus className="h-4 w-4" />
               New Canvas
@@ -197,7 +202,7 @@ export function ArtsHubClient({
             <button
               type="button"
               onClick={handleSignOut}
-              className="calm-transition flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-[#FFFDF9]/85 px-3.5 py-2.5 text-sm text-[#6E675F] hover:border-[#C8BFB2] hover:text-[#2B2824]"
+              className="calm-transition flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-3.5 py-2.5 text-sm text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
             >
               <LogOut className="h-4 w-4" />
               Sign out
@@ -207,10 +212,10 @@ export function ArtsHubClient({
 
         <section className="paper-surface mb-8 flex flex-col justify-between gap-4 rounded-3xl p-5 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-sm font-semibold text-[#2B2824]">
+            <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
               Join a partner&apos;s canvas
             </h2>
-            <p className="text-xs text-[#6E675F]">
+            <p className="text-xs text-[var(--ink-secondary)]">
               Paste an invite link or code someone shared with you.
             </p>
           </div>
@@ -224,12 +229,12 @@ export function ArtsHubClient({
               value={inviteInput}
               onChange={(e) => setInviteInput(e.target.value)}
               placeholder="Invite code or link"
-              className="calm-transition flex-1 rounded-xl border border-[#E6DFD5] bg-[#FAF7F2]/85 px-3.5 py-2 text-sm text-[#2B2824] placeholder:text-[#A49B90] focus:border-[#D97757] focus:bg-[#FFFDF9] focus:outline-none focus:ring-3 focus:ring-[#D97757]/10"
+              className="calm-transition flex-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-3.5 py-2 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-placeholder)] focus:border-[var(--accent-warm)] focus:bg-[var(--bg-paper)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-focus-ring)]"
             />
             <button
               type="submit"
               disabled={joining || !inviteInput.trim()}
-              className="calm-transition flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-[#FAF7F2] px-4 py-2 text-sm font-medium text-[#2B2824] hover:border-[#2B2824] disabled:opacity-50"
+              className="calm-transition flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] disabled:opacity-50"
             >
               {joining ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -244,14 +249,14 @@ export function ArtsHubClient({
         </section>
 
         {joinError && (
-          <div className="animate-gentle-in mb-6 rounded-2xl border border-[#C95D63]/30 bg-[#FDF3F3] px-4 py-3 text-sm text-[#9E3A40]">
+          <div className="animate-gentle-in mb-6 rounded-2xl border border-[var(--alert-error-border)] bg-[var(--alert-error-bg)] px-4 py-3 text-sm text-[var(--alert-error-ink)]">
             {joinError}
           </div>
         )}
 
         {artworks.length > 0 && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 rounded-2xl border border-[#E6DFD5]/90 bg-[#FFFDF9]/80 p-1">
+            <div className="inline-flex items-center gap-1 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] p-1">
               {(
                 [
                   { id: "all", label: `All (${counts.all})` },
@@ -265,8 +270,8 @@ export function ArtsHubClient({
                   onClick={() => setFilter(tab.id)}
                   className={`calm-transition rounded-xl px-3 py-1.5 text-xs font-medium ${
                     filter === tab.id
-                      ? "bg-[#2B2824] text-white shadow-xs"
-                      : "text-[#6E675F] hover:text-[#2B2824]"
+                      ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] shadow-[var(--shadow-xs)]"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   {tab.label}
@@ -277,7 +282,7 @@ export function ArtsHubClient({
             <button
               type="button"
               onClick={() => void refreshArtworks(true)}
-              className="calm-transition inline-flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-[#FFFDF9]/80 px-3 py-1.5 text-xs font-medium text-[#6E675F] hover:text-[#2B2824]"
+              className="calm-transition inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               title="Refresh canvases"
             >
               <RefreshCw
@@ -290,17 +295,17 @@ export function ArtsHubClient({
 
         {artworks.length === 0 ? (
           <div className="paper-surface rounded-3xl border-dashed px-6 py-16 text-center">
-            <p className="text-base font-medium text-[#2B2824]">
+            <p className="text-base font-medium text-[var(--ink-primary)]">
               No shared canvases yet
             </p>
-            <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-[#6E675F]">
+            <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-[var(--ink-secondary)]">
               Create a fresh pixel sheet and send the invite link to someone you
               want to paint with, or paste an invite code above.
             </p>
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
-              className="calm-transition mt-6 inline-flex items-center gap-2 rounded-xl bg-[#2B2824] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#3F3B36] active:scale-[0.99]"
+              className="calm-transition mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--btn-primary-bg)] px-5 py-2.5 text-sm font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.99]"
             >
               <Plus className="h-4 w-4" />
               Create First Canvas
@@ -308,7 +313,7 @@ export function ArtsHubClient({
           </div>
         ) : visibleArtworks.length === 0 ? (
           <div className="paper-surface rounded-3xl px-6 py-12 text-center">
-            <p className="text-sm text-[#6E675F]">
+            <p className="text-sm text-[var(--ink-secondary)]">
               No canvases in this view right now.
             </p>
           </div>
@@ -323,15 +328,15 @@ export function ArtsHubClient({
 
               let turnBadge = "Waiting for partner";
               let badgeStyle =
-                "bg-[#F4EFE7] text-[#6E675F] border-[#E6DFD5]";
+                "bg-[var(--badge-neutral-bg)] text-[var(--badge-neutral-ink)] border-[var(--badge-neutral-border)]";
               if (isMyTurn) {
                 turnBadge = "Your turn";
                 badgeStyle =
-                  "bg-[#EFF5F0] text-[#3B5E44] border-[#C5DBC9]";
+                  "bg-[var(--badge-turn-bg)] text-[var(--badge-turn-ink)] border-[var(--badge-turn-border)]";
               } else if (art.partner_id && art.current_turn_user_id) {
                 turnBadge = `${partner?.display_name ?? "Partner"}'s turn`;
                 badgeStyle =
-                  "bg-[#FAF3EB] text-[#8F5538] border-[#EBD6C3]";
+                  "bg-[var(--badge-partner-bg)] text-[var(--badge-partner-ink)] border-[var(--badge-partner-border)]";
               }
 
               return (
@@ -340,7 +345,7 @@ export function ArtsHubClient({
                   className="paper-surface calm-transition group flex flex-col justify-between rounded-3xl p-4 hover:-translate-y-0.5 hover:shadow-[var(--shadow-float)]"
                 >
                   <Link href={`/arts/${art.id}`} className="block">
-                    <div className="mb-4 aspect-square w-full overflow-hidden rounded-2xl bg-[#FAF7F2] p-2">
+                    <div className="mb-4 aspect-square w-full overflow-hidden rounded-2xl bg-[var(--bg-subtle)] p-2">
                       <ArtworkThumbnail
                         bgColor={art.bg_color}
                         minX={art.min_x}
@@ -353,10 +358,10 @@ export function ArtsHubClient({
 
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="calm-transition truncate text-base font-semibold text-[#2B2824] group-hover:text-[#D97757]">
+                        <h3 className="calm-transition truncate text-base font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent-warm)]">
                           {art.title}
                         </h3>
-                        <p className="mt-1 flex items-center gap-1.5 text-xs text-[#6E675F]">
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
                           {partner ? (
                             <>
                               <span
@@ -376,14 +381,14 @@ export function ArtsHubClient({
                         className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${badgeStyle}`}
                       >
                         {isMyTurn && (
-                          <span className="animate-breathe h-1.5 w-1.5 rounded-full bg-[#5B7B65]" />
+                          <span className="animate-breathe h-1.5 w-1.5 rounded-full bg-[var(--accent-sage)]" />
                         )}
                         {turnBadge}
                       </span>
                     </div>
                   </Link>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[#EFE8DD] pt-3 text-xs text-[#8C847A]">
+                  <div className="mt-4 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--ink-muted)]">
                     <span className="font-mono">
                       {art.pixels_per_turn} px/turn
                       {art.turn_number > 0 ? ` · T${art.turn_number}` : ""}
@@ -393,11 +398,11 @@ export function ArtsHubClient({
                       <button
                         type="button"
                         onClick={() => copyInviteLink(art.id, art.invite_code!)}
-                        className="calm-transition flex items-center gap-1 rounded-lg bg-[#FAF7F2] px-2.5 py-1 font-medium text-[#2B2824] hover:bg-[#EFE8DD]"
+                        className="calm-transition flex items-center gap-1 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
                       >
                         {copiedId === art.id ? (
                           <>
-                            <Check className="h-3.5 w-3.5 text-[#5B7B65]" />
+                            <Check className="h-3.5 w-3.5 text-[var(--accent-sage)]" />
                             Copied
                           </>
                         ) : (

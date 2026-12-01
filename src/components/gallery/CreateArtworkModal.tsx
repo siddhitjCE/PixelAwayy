@@ -63,17 +63,17 @@ export function CreateArtworkModal({
     >
       <div className="mb-5 flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-[#2B2824]">
+          <h2 className="text-lg font-semibold text-[var(--ink-primary)]">
             New Shared Canvas
           </h2>
-          <p className="text-xs text-[#6E675F]">
+          <p className="text-xs text-[var(--ink-secondary)]">
             An open sheet that grows as you draw together.
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="calm-transition rounded-xl p-2 text-[#6E675F] hover:bg-[#F2ECE3] hover:text-[#2B2824]"
+          className="calm-transition rounded-xl p-2 text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
           aria-label="Close modal"
         >
           <X className="h-4 w-4" />
@@ -81,14 +81,14 @@ export function CreateArtworkModal({
       </div>
 
       {error && (
-        <div className="mb-4 rounded-2xl border border-[#C95D63]/30 bg-[#FDF3F3] px-4 py-2.5 text-sm text-[#9E3A40]">
+        <div className="mb-4 rounded-2xl border border-[var(--alert-error-border)] bg-[var(--alert-error-bg)] px-4 py-2.5 text-sm text-[var(--alert-error-ink)]">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#6E675F]">
+          <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
             Canvas Title
           </label>
           <input
@@ -98,16 +98,16 @@ export function CreateArtworkModal({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Sunday Window, Quiet Meadow, etc."
-            className="calm-transition w-full rounded-xl border border-[#E6DFD5] bg-[#FAF7F2]/85 px-3.5 py-2.5 text-sm text-[#2B2824] placeholder:text-[#A49B90] focus:border-[#D97757] focus:bg-[#FFFDF9] focus:outline-none focus:ring-3 focus:ring-[#D97757]/10"
+            className="calm-transition w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-placeholder)] focus:border-[var(--accent-warm)] focus:bg-[var(--bg-paper)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-focus-ring)]"
           />
         </div>
 
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label className="text-xs font-medium text-[#6E675F]">
+            <label className="text-xs font-medium text-[var(--ink-secondary)]">
               Pixels Allowed Per Turn
             </label>
-            <span className="text-[11px] text-[#8C847A]">
+            <span className="text-[11px] text-[var(--ink-muted)]">
               Adjustable anytime mid-drawing
             </span>
           </div>
@@ -120,8 +120,8 @@ export function CreateArtworkModal({
                 onClick={() => setPixelsPerTurn(n)}
                 className={`calm-transition rounded-xl border px-3.5 py-2 text-xs font-medium ${
                   pixelsPerTurn === n
-                    ? "border-[#2B2824] bg-[#2B2824] text-white"
-                    : "border-[#E6DFD5] bg-[#FAF7F2]/85 text-[#2B2824] hover:border-[#C8BFB2]"
+                    ? "border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]"
+                    : "border-[var(--border-soft)] bg-[var(--bg-input)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 {n}
@@ -138,13 +138,13 @@ export function CreateArtworkModal({
                 )
               }
               aria-label="Custom pixels per turn"
-              className="calm-transition w-20 rounded-xl border border-[#E6DFD5] bg-[#FAF7F2]/85 px-3 py-2 font-mono text-xs text-[#2B2824] focus:border-[#D97757] focus:bg-[#FFFDF9] focus:outline-none"
+              className="calm-transition w-20 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-3 py-2 font-mono text-xs text-[var(--ink-primary)] focus:border-[var(--accent-warm)] focus:bg-[var(--bg-paper)] focus:outline-none"
             />
           </div>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#6E675F]">
+          <label className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]">
             Paper Tone
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -155,15 +155,17 @@ export function CreateArtworkModal({
                 onClick={() => setBgColor(preset.color)}
                 className={`calm-transition flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs ${
                   bgColor === preset.color
-                    ? "border-[#2B2824] bg-[#FAF7F2] font-medium"
-                    : "border-[#E6DFD5] hover:border-[#C8BFB2]"
+                    ? "border-[var(--ink-primary)] bg-[var(--bg-subtle)] font-medium"
+                    : "border-[var(--border-soft)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 <span
-                  className="h-4 w-4 shrink-0 rounded-full border border-[#D4CCC0]"
+                  className="h-4 w-4 shrink-0 rounded-full border border-[var(--border-strong)]"
                   style={{ backgroundColor: preset.color }}
                 />
-                <span className="text-[#2B2824]">{preset.label}</span>
+                <span className="text-[var(--ink-primary)]">
+                  {preset.label}
+                </span>
               </button>
             ))}
           </div>
@@ -173,14 +175,14 @@ export function CreateArtworkModal({
           <button
             type="button"
             onClick={onClose}
-            className="calm-transition rounded-xl px-4 py-2.5 text-sm font-medium text-[#6E675F] hover:bg-[#F2ECE3]"
+            className="calm-transition rounded-xl px-4 py-2.5 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="calm-transition flex items-center gap-2 rounded-xl bg-[#2B2824] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#3F3B36] active:scale-[0.99] disabled:opacity-60"
+            className="calm-transition flex items-center gap-2 rounded-xl bg-[var(--btn-primary-bg)] px-5 py-2.5 text-sm font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.99] disabled:opacity-60"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             Create Canvas

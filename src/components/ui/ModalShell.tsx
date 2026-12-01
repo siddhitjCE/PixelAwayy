@@ -40,7 +40,7 @@ export function ModalShell({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2B2824]/25 p-4 backdrop-blur-[4px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-modal)] p-4 backdrop-blur-[4px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !disableClose) {
           onClose();
@@ -50,7 +50,7 @@ export function ModalShell({
       <div
         role="dialog"
         aria-modal="true"
-        className={`animate-gentle-in w-full ${maxWidthClassName} rounded-3xl border border-[#E6DFD5] bg-[#FFFDF9] p-6 shadow-[var(--shadow-float)] sm:p-7`}
+        className={`animate-gentle-in w-full ${maxWidthClassName} rounded-3xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-6 text-[var(--ink-primary)] shadow-[var(--shadow-float)] sm:p-7`}
       >
         {children}
       </div>

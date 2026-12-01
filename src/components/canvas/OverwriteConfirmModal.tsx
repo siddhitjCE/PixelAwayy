@@ -25,14 +25,14 @@ export function OverwriteConfirmModal({
       maxWidthClassName="max-w-md"
     >
       <div className="mb-3 flex items-start gap-3">
-        <div className="mt-0.5 rounded-xl bg-[#FAF3EB] p-2 text-[#B86A44]">
+        <div className="mt-0.5 rounded-xl bg-[var(--badge-partner-bg)] p-2 text-[var(--badge-partner-ink)]">
           <AlertCircle className="h-5 w-5" />
         </div>
         <div>
-          <h2 className="text-base font-semibold text-[#2B2824]">
+          <h2 className="text-base font-semibold text-[var(--ink-primary)]">
             Replace existing {conflicts.length === 1 ? "pixel" : "pixels"}?
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#6E675F]">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
             {conflicts.length === 1
               ? "This cell already has a color on the sheet. Confirm if you want to paint over it."
               : `${conflicts.length} of your staged cells already have colors on the sheet. Confirm if you want to paint over them.`}
@@ -40,24 +40,24 @@ export function OverwriteConfirmModal({
         </div>
       </div>
 
-      <div className="my-4 max-h-40 space-y-2 overflow-y-auto rounded-2xl border border-[#E6DFD5] bg-[#FAF7F2]/85 p-3">
+      <div className="my-4 max-h-40 space-y-2 overflow-y-auto rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-input)] p-3">
         {conflicts.map((conflict) => (
           <div
             key={`${conflict.x},${conflict.y}`}
             className="flex items-center justify-between text-xs"
           >
-            <span className="font-mono text-[#6E675F]">
+            <span className="font-mono text-[var(--ink-secondary)]">
               ({conflict.x}, {conflict.y})
             </span>
             <div className="flex items-center gap-2">
               <span
-                className="h-4 w-4 rounded border border-[#D4CCC0]"
+                className="h-4 w-4 rounded border border-[var(--border-strong)]"
                 style={{ backgroundColor: conflict.existingColor }}
                 title={conflict.existingColor}
               />
-              <span className="text-[#8C847A]">→</span>
+              <span className="text-[var(--ink-muted)]">→</span>
               <span
-                className="h-4 w-4 rounded border border-[#D4CCC0]"
+                className="h-4 w-4 rounded border border-[var(--border-strong)]"
                 style={{ backgroundColor: conflict.newColor }}
                 title={conflict.newColor}
               />
@@ -71,7 +71,7 @@ export function OverwriteConfirmModal({
           type="button"
           onClick={onCancel}
           disabled={loading}
-          className="calm-transition rounded-xl px-4 py-2 text-sm font-medium text-[#6E675F] hover:bg-[#F2ECE3]"
+          className="calm-transition rounded-xl px-4 py-2 text-sm font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]"
         >
           Go back
         </button>
@@ -79,7 +79,7 @@ export function OverwriteConfirmModal({
           type="button"
           onClick={onConfirm}
           disabled={loading}
-          className="calm-transition flex items-center gap-2 rounded-xl bg-[#2B2824] px-4 py-2 text-sm font-medium text-white hover:bg-[#3F3B36] active:scale-[0.99] disabled:opacity-60"
+          className="calm-transition flex items-center gap-2 rounded-xl bg-[var(--btn-primary-bg)] px-4 py-2 text-sm font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.99] disabled:opacity-60"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
           Replace &amp; Finish Turn

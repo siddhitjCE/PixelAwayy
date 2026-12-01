@@ -90,7 +90,7 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
 
   return (
     <div className="paper-surface rounded-3xl p-7 sm:p-8">
-      <div className="mb-6 flex rounded-2xl bg-[#F2ECE3]/90 p-1">
+      <div className="mb-6 flex rounded-2xl bg-[var(--bg-subtle)] p-1">
         <button
           type="button"
           onClick={() => {
@@ -100,8 +100,8 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
           }}
           className={`calm-transition flex-1 rounded-xl py-2 text-sm font-medium ${
             mode === "signin"
-              ? "bg-[#FFFDF9] text-[#2B2824] shadow-xs"
-              : "text-[#6E675F] hover:text-[#2B2824]"
+              ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-xs)]"
+              : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
           }`}
         >
           Sign in
@@ -115,8 +115,8 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
           }}
           className={`calm-transition flex-1 rounded-xl py-2 text-sm font-medium ${
             mode === "signup"
-              ? "bg-[#FFFDF9] text-[#2B2824] shadow-xs"
-              : "text-[#6E675F] hover:text-[#2B2824]"
+              ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-xs)]"
+              : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
           }`}
         >
           Create account
@@ -124,7 +124,7 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
       </div>
 
       {!isConfigured && (
-        <div className="mb-4 rounded-2xl border border-[#E9C46A]/60 bg-[#FBF6E8] px-4 py-3 text-xs leading-relaxed text-[#6B5420]">
+        <div className="mb-4 rounded-2xl border border-[var(--alert-warn-border)] bg-[var(--alert-warn-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--alert-warn-ink)]">
           Supabase keys aren&apos;t connected yet. Once you add{" "}
           <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
           <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in
@@ -134,13 +134,13 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
       )}
 
       {error && (
-        <div className="animate-gentle-in mb-4 rounded-2xl border border-[#C95D63]/30 bg-[#FDF3F3] px-4 py-3 text-sm text-[#9E3A40]">
+        <div className="animate-gentle-in mb-4 rounded-2xl border border-[var(--alert-error-border)] bg-[var(--alert-error-bg)] px-4 py-3 text-sm text-[var(--alert-error-ink)]">
           {error}
         </div>
       )}
 
       {notice && (
-        <div className="animate-gentle-in mb-4 rounded-2xl border border-[#6B8F71]/35 bg-[#F2F7F3] px-4 py-3 text-sm text-[#395940]">
+        <div className="animate-gentle-in mb-4 rounded-2xl border border-[var(--alert-notice-border)] bg-[var(--alert-notice-bg)] px-4 py-3 text-sm text-[var(--alert-notice-ink)]">
           {notice}
         </div>
       )}
@@ -150,7 +150,7 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
           <div>
             <label
               htmlFor="display-name"
-              className="mb-1.5 block text-xs font-medium text-[#6E675F]"
+              className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]"
             >
               Your name
             </label>
@@ -162,7 +162,7 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Alex"
-              className="calm-transition w-full rounded-xl border border-[#E6DFD5] bg-[#FAF7F2]/80 px-3.5 py-2.5 text-sm text-[#2B2824] placeholder:text-[#A49B90] focus:border-[#D97757] focus:bg-[#FFFDF9] focus:outline-none focus:ring-3 focus:ring-[#D97757]/10"
+              className="calm-transition w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-placeholder)] focus:border-[var(--accent-warm)] focus:bg-[var(--bg-paper)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-focus-ring)]"
             />
           </div>
         )}
@@ -170,7 +170,7 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
         <div>
           <label
             htmlFor="email"
-            className="mb-1.5 block text-xs font-medium text-[#6E675F]"
+            className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]"
           >
             Email
           </label>
@@ -182,14 +182,14 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="calm-transition w-full rounded-xl border border-[#E6DFD5] bg-[#FAF7F2]/80 px-3.5 py-2.5 text-sm text-[#2B2824] placeholder:text-[#A49B90] focus:border-[#D97757] focus:bg-[#FFFDF9] focus:outline-none focus:ring-3 focus:ring-[#D97757]/10"
+            className="calm-transition w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-placeholder)] focus:border-[var(--accent-warm)] focus:bg-[var(--bg-paper)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-focus-ring)]"
           />
         </div>
 
         <div>
           <label
             htmlFor="password"
-            className="mb-1.5 block text-xs font-medium text-[#6E675F]"
+            className="mb-1.5 block text-xs font-medium text-[var(--ink-secondary)]"
           >
             Password
           </label>
@@ -204,14 +204,14 @@ export function AuthCard({ nextPath = "/arts", isConfigured }: AuthCardProps) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 6 characters"
-            className="calm-transition w-full rounded-xl border border-[#E6DFD5] bg-[#FAF7F2]/80 px-3.5 py-2.5 text-sm text-[#2B2824] placeholder:text-[#A49B90] focus:border-[#D97757] focus:bg-[#FFFDF9] focus:outline-none focus:ring-3 focus:ring-[#D97757]/10"
+            className="calm-transition w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-3.5 py-2.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-placeholder)] focus:border-[var(--accent-warm)] focus:bg-[var(--bg-paper)] focus:outline-none focus:ring-3 focus:ring-[var(--accent-focus-ring)]"
           />
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="calm-transition flex w-full items-center justify-center gap-2 rounded-xl bg-[#2B2824] px-4 py-3 text-sm font-medium text-white hover:bg-[#3F3B36] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+          className="calm-transition flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--btn-primary-bg)] px-4 py-3 text-sm font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" />}
           {mode === "signin" ? "Enter Studio" : "Create Account"}
