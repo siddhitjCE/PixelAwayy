@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 interface ModalShellProps {
   open: boolean;
@@ -10,7 +11,9 @@ interface ModalShellProps {
   children: ReactNode;
 }
 
-/** Accessible frosted-paper dialog wrapper with Escape and backdrop dismissal. */
+const emptySubscribe = () => () => {};
+
+/** Accessible frosted-paper dialog wrapper rendered in a document.body portal. */
 export function ModalShell({
   open,
   onClose,
@@ -18,6 +21,12 @@ export function ModalShell({
   maxWidthClassName = "max-w-md",
   children,
 }: ModalShellProps) {
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
@@ -36,9 +45,9 @@ export function ModalShell({
     };
   }, [open, disableClose, onClose]);
 
-  if (!open) return null;
+  if (!open || !isClient) return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-modal)] p-4 backdrop-blur-[4px]"
       onMouseDown={(e) => {
@@ -50,10 +59,11 @@ export function ModalShell({
       <div
         role="dialog"
         aria-modal="true"
-        className={`animate-gentle-in w-full ${maxWidthClassName} rounded-3xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-6 text-[var(--ink-primary)] shadow-[var(--shadow-float)] sm:p-7`}
+        className={`animate-gentle-in max-h-[calc(100vh-2rem)] w-full overflow-y-auto ${maxWidthClassName} rounded-3xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-6 text-[var(--ink-primary)] shadow-[var(--shadow-float)] sm:p-7`}
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
