@@ -47,16 +47,16 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- ---------------------------------------------------------------------------
--- 2. ARTWORKS (Expandable bounds + configurable pixels per turn)
+-- 2. ARTWORKS (Dynamically growing bounds + configurable pixels per turn)
 -- ---------------------------------------------------------------------------
 create table if not exists public.artworks (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(trim(title)) between 1 and 80),
   bg_color text not null default '#FFFDF9' check (bg_color ~ '^#[0-9A-Fa-f]{6}$'),
   min_x integer not null default 0,
-  max_x integer not null default 63,
+  max_x integer not null default 0,
   min_y integer not null default 0,
-  max_y integer not null default 63,
+  max_y integer not null default 0,
   pixels_per_turn integer not null default 1 check (pixels_per_turn between 1 and 100),
   turn_number integer not null default 0,
   pixel_count integer not null default 0,
@@ -171,8 +171,6 @@ create policy "pixel_history_select_participants"
 -- ---------------------------------------------------------------------------
 create or replace function public.create_artwork(
   p_title text,
-  p_width integer default 64,
-  p_height integer default 64,
   p_pixels_per_turn integer default 1,
   p_bg_color text default '#FFFDF9'
 )
@@ -192,10 +190,6 @@ begin
 
   if char_length(trim(coalesce(p_title, ''))) < 1 or char_length(trim(p_title)) > 80 then
     raise exception 'Title must be between 1 and 80 characters';
-  end if;
-
-  if p_width < 8 or p_width > 1024 or p_height < 8 or p_height > 1024 then
-    raise exception 'Starting width and height must be between 8 and 1024';
   end if;
 
   if p_pixels_per_turn < 1 or p_pixels_per_turn > 100 then
@@ -229,9 +223,9 @@ begin
     trim(p_title),
     upper(p_bg_color),
     0,
-    p_width - 1,
     0,
-    p_height - 1,
+    0,
+    0,
     p_pixels_per_turn,
     v_user_id,
     v_user_id,
@@ -255,10 +249,7 @@ begin
   select
     a.id,
     a.title,
-    a.min_x,
-    a.max_x,
-    a.min_y,
-    a.max_y,
+    a.pixel_count,
     a.pixels_per_turn,
     a.partner_id,
     a.creator_id,
@@ -275,8 +266,7 @@ begin
   return jsonb_build_object(
     'id', v_art.id,
     'title', v_art.title,
-    'width', (v_art.max_x - v_art.min_x + 1),
-    'height', (v_art.max_y - v_art.min_y + 1),
+    'pixel_count', v_art.pixel_count,
     'pixels_per_turn', v_art.pixels_per_turn,
     'creator_name', v_art.creator_name,
     'is_available', (v_art.partner_id is null),
@@ -352,6 +342,10 @@ declare
   v_next_turn integer;
   v_next_user uuid;
   v_pixel_count integer;
+  v_min_x integer;
+  v_max_x integer;
+  v_min_y integer;
+  v_max_y integer;
 begin
   if v_user_id is null then
     raise exception 'Authentication required';
@@ -401,14 +395,14 @@ begin
     from jsonb_to_recordset(p_pixels) as item(x integer, y integer, color text)
     where item.x is null
        or item.y is null
-       or item.x < v_art.min_x
-       or item.x > v_art.max_x
-       or item.y < v_art.min_y
-       or item.y > v_art.max_y
+       or item.x < -1000000
+       or item.x > 1000000
+       or item.y < -1000000
+       or item.y > 1000000
        or item.color is null
        or item.color !~ '^#[0-9A-Fa-f]{6}$'
   ) then
-    raise exception 'One or more pixels are out of bounds or have an invalid color';
+    raise exception 'One or more pixels have invalid coordinates or color';
   end if;
 
   -- Check for existing pixels that would be overwritten
@@ -479,7 +473,8 @@ begin
     placed_by = excluded.placed_by,
     updated_at = now();
 
-  select count(*) into v_pixel_count
+  select count(*), min(x), max(x), min(y), max(y)
+  into v_pixel_count, v_min_x, v_max_x, v_min_y, v_max_y
   from public.pixels
   where artwork_id = p_artwork_id;
 
@@ -493,6 +488,10 @@ begin
 
   update public.artworks
   set
+    min_x = coalesce(v_min_x, 0),
+    max_x = coalesce(v_max_x, 0),
+    min_y = coalesce(v_min_y, 0),
+    max_y = coalesce(v_max_y, 0),
     turn_number = v_next_turn,
     current_turn_user_id = v_next_user,
     pixel_count = v_pixel_count,
@@ -505,59 +504,6 @@ begin
     'current_turn_user_id', v_next_user,
     'pixel_count', v_pixel_count
   );
-end;
-$$;
-
-create or replace function public.expand_artwork_bounds(
-  p_artwork_id uuid,
-  p_direction text,
-  p_amount integer default 16
-)
-returns public.artworks
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_user_id uuid := auth.uid();
-  v_art public.artworks;
-begin
-  if v_user_id is null then
-    raise exception 'Authentication required';
-  end if;
-
-  if p_direction not in ('top', 'bottom', 'left', 'right', 'all') then
-    raise exception 'Invalid expansion direction';
-  end if;
-
-  if p_amount < 1 or p_amount > 256 then
-    raise exception 'Expansion amount must be between 1 and 256';
-  end if;
-
-  select * into v_art
-  from public.artworks
-  where id = p_artwork_id
-  for update;
-
-  if not found then
-    raise exception 'Artwork not found';
-  end if;
-
-  if v_art.creator_id <> v_user_id and v_art.partner_id is distinct from v_user_id then
-    raise exception 'You do not have access to this artwork';
-  end if;
-
-  update public.artworks
-  set
-    min_y = case when p_direction in ('top', 'all') then min_y - p_amount else min_y end,
-    max_y = case when p_direction in ('bottom', 'all') then max_y + p_amount else max_y end,
-    min_x = case when p_direction in ('left', 'all') then min_x - p_amount else min_x end,
-    max_x = case when p_direction in ('right', 'all') then max_x + p_amount else max_x end,
-    updated_at = now()
-  where id = p_artwork_id
-  returning * into v_art;
-
-  return v_art;
 end;
 $$;
 
@@ -634,9 +580,8 @@ grant select on table public.artworks to authenticated;
 grant select on table public.pixels to authenticated;
 grant select on table public.pixel_history to authenticated;
 
-grant execute on function public.create_artwork(text, integer, integer, integer, text) to authenticated;
+grant execute on function public.create_artwork(text, integer, text) to authenticated;
 grant execute on function public.get_invite_preview(text) to authenticated;
 grant execute on function public.claim_artwork_invite(text) to authenticated;
 grant execute on function public.commit_turn(uuid, jsonb, boolean) to authenticated;
-grant execute on function public.expand_artwork_bounds(uuid, text, integer) to authenticated;
 grant execute on function public.update_pixels_per_turn(uuid, integer) to authenticated;

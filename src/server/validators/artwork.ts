@@ -12,8 +12,6 @@ export const createArtworkSchema = z.object({
     .trim()
     .min(1, "Please give your canvas a title")
     .max(80, "Title must be 80 characters or fewer"),
-  width: z.coerce.number().int().min(8).max(1024).default(64),
-  height: z.coerce.number().int().min(8).max(1024).default(64),
   pixelsPerTurn: z.coerce.number().int().min(1).max(100).default(1),
   bgColor: hexColorSchema.default("#FFFDF9"),
 });
@@ -38,11 +36,6 @@ export const commitTurnSchema = z.object({
     .min(1, "Place at least 1 pixel")
     .max(100, "Too many pixels in a single turn"),
   confirmOverwrite: z.boolean().default(false),
-});
-
-export const expandBoundsSchema = z.object({
-  direction: z.enum(["top", "bottom", "left", "right", "all"]),
-  amount: z.coerce.number().int().min(1).max(256).default(16),
 });
 
 export const updateTurnSettingsSchema = z.object({

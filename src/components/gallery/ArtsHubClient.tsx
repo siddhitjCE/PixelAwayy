@@ -178,8 +178,6 @@ export function ArtsHubClient({
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {artworks.map((art) => {
-            const width = art.max_x - art.min_x + 1;
-            const height = art.max_y - art.min_y + 1;
             const partner =
               art.creator_id === currentUser.id ? art.partner : art.creator;
             const isMyTurn = art.current_turn_user_id === currentUser.id;
@@ -236,7 +234,7 @@ export function ArtsHubClient({
 
                 <div className="mt-4 flex items-center justify-between border-t border-[#F2ECE3] pt-3 text-xs text-[#8C847A]">
                   <span className="font-mono">
-                    {width}×{height} · {art.pixels_per_turn} px/turn
+                    {art.pixels_per_turn} px/turn
                   </span>
 
                   {waitingForPartnerJoin && art.invite_code ? (

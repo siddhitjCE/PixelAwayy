@@ -10,12 +10,6 @@ interface CreateArtworkModalProps {
   onCreated: (artworkId: string) => void;
 }
 
-const SIZE_PRESETS = [
-  { label: "64 × 64", width: 64, height: 64 },
-  { label: "128 × 128", width: 128, height: 128 },
-  { label: "256 × 256", width: 256, height: 256 },
-];
-
 const TURN_PRESETS = [1, 3, 5, 10];
 
 export function CreateArtworkModal({
@@ -24,8 +18,6 @@ export function CreateArtworkModal({
   onCreated,
 }: CreateArtworkModalProps) {
   const [title, setTitle] = useState("");
-  const [width, setWidth] = useState(128);
-  const [height, setHeight] = useState(128);
   const [pixelsPerTurn, setPixelsPerTurn] = useState(1);
   const [bgColor, setBgColor] = useState(CANVAS_BG_PRESETS[0].color);
   const [loading, setLoading] = useState(false);
@@ -44,8 +36,6 @@ export function CreateArtworkModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          width,
-          height,
           pixelsPerTurn,
           bgColor,
         }),
@@ -74,7 +64,7 @@ export function CreateArtworkModal({
               New Shared Canvas
             </h2>
             <p className="text-xs text-[#6E675F]">
-              Start a sheet and invite one partner to draw with you.
+              An open sheet that grows as you draw together.
             </p>
           </div>
           <button
@@ -112,69 +102,6 @@ export function CreateArtworkModal({
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label className="text-xs font-medium text-[#6E675F]">
-                Starting Sheet Size
-              </label>
-              <span className="text-[11px] text-[#8C847A]">
-                Expandable in any direction later
-              </span>
-            </div>
-
-            <div className="mb-2.5 grid grid-cols-3 gap-2">
-              {SIZE_PRESETS.map((preset) => {
-                const active = width === preset.width && height === preset.height;
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => {
-                      setWidth(preset.width);
-                      setHeight(preset.height);
-                    }}
-                    className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
-                      active
-                        ? "border-[#2B2824] bg-[#2B2824] text-white"
-                        : "border-[#E6DFD5] bg-[#FAF7F2] text-[#2B2824] hover:border-[#C8BFB2]"
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <span className="mb-1 block text-[11px] text-[#8C847A]">
-                  Width (8–1024)
-                </span>
-                <input
-                  type="number"
-                  min={8}
-                  max={1024}
-                  value={width}
-                  onChange={(e) => setWidth(Number(e.target.value) || 64)}
-                  className="w-full rounded-xl border border-[#E6DFD5] bg-[#FAF7F2] px-3 py-2 font-mono text-xs text-[#2B2824] focus:border-[#D97757] focus:bg-white focus:outline-none"
-                />
-              </div>
-              <div>
-                <span className="mb-1 block text-[11px] text-[#8C847A]">
-                  Height (8–1024)
-                </span>
-                <input
-                  type="number"
-                  min={8}
-                  max={1024}
-                  value={height}
-                  onChange={(e) => setHeight(Number(e.target.value) || 64)}
-                  className="w-full rounded-xl border border-[#E6DFD5] bg-[#FAF7F2] px-3 py-2 font-mono text-xs text-[#2B2824] focus:border-[#D97757] focus:bg-white focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-medium text-[#6E675F]">
                 Pixels Allowed Per Turn
               </label>
               <span className="text-[11px] text-[#8C847A]">
@@ -188,7 +115,7 @@ export function CreateArtworkModal({
                   key={n}
                   type="button"
                   onClick={() => setPixelsPerTurn(n)}
-                  className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                  className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${
                     pixelsPerTurn === n
                       ? "border-[#2B2824] bg-[#2B2824] text-white"
                       : "border-[#E6DFD5] bg-[#FAF7F2] text-[#2B2824] hover:border-[#C8BFB2]"
@@ -217,13 +144,13 @@ export function CreateArtworkModal({
             <label className="mb-1.5 block text-xs font-medium text-[#6E675F]">
               Paper Tone
             </label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2">
               {CANVAS_BG_PRESETS.map((preset) => (
                 <button
                   key={preset.color}
                   type="button"
                   onClick={() => setBgColor(preset.color)}
-                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs transition-colors ${
+                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs transition-colors ${
                     bgColor === preset.color
                       ? "border-[#2B2824] bg-[#FAF7F2] font-medium"
                       : "border-[#E6DFD5] hover:border-[#C8BFB2]"
@@ -233,9 +160,7 @@ export function CreateArtworkModal({
                     className="h-4 w-4 shrink-0 rounded-full border border-[#D4CCC0]"
                     style={{ backgroundColor: preset.color }}
                   />
-                  <span className="truncate text-[#2B2824]">
-                    {preset.label}
-                  </span>
+                  <span className="text-[#2B2824]">{preset.label}</span>
                 </button>
               ))}
             </div>

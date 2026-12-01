@@ -74,5 +74,3 @@ export type CommitTurnResult =
       current_turn_user_id: string | null;
       pixel_count: number;
     };
-
-export type ExpandDirection = "top" | "bottom" | "left" | "right" | "all";

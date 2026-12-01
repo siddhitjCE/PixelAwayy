@@ -15,7 +15,6 @@ import {
   Check,
   Copy,
   Download,
-  Expand,
   Grid3X3,
   Hand,
   Loader2,
@@ -35,7 +34,6 @@ import { pixelKey, useArtworkStudio } from "@/hooks/useArtworkStudio";
 import { OverwriteConfirmModal } from "@/components/canvas/OverwriteConfirmModal";
 import type {
   ArtworkDetailDTO,
-  ExpandDirection,
   OverwriteConflict,
   ProfileDTO,
   StagedPixel,
@@ -48,6 +46,16 @@ interface PixelCanvasStudioProps {
 
 type ToolMode = "draw" | "pan" | "eyedropper";
 
+function isDarkHex(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.45;
+}
+
 export function PixelCanvasStudio({
   initialArtwork,
   currentUser,
@@ -58,7 +66,6 @@ export function PixelCanvasStudio({
     pixelMap,
     partnerOnline,
     commitTurn,
-    expandBounds,
     updatePixelsPerTurn,
   } = useArtworkStudio(initialArtwork, currentUser.id);
 
@@ -66,7 +73,7 @@ export function PixelCanvasStudio({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [viewportSize, setViewportSize] = useState({ width: 800, height: 600 });
-  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 12 });
+  const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 20 });
   const hasFittedOnce = useRef(false);
 
   const [tool, setTool] = useState<ToolMode>("draw");
@@ -83,14 +90,10 @@ export function PixelCanvasStudio({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
-  // Popovers for mid-drawing adjustments
+  // Popover for mid-drawing turn-size adjustments
   const [showTurnSettings, setShowTurnSettings] = useState(false);
   const [turnLimitDraft, setTurnLimitDraft] = useState(artwork.pixels_per_turn);
   const [savingTurnLimit, setSavingTurnLimit] = useState(false);
-
-  const [showExpandMenu, setShowExpandMenu] = useState(false);
-  const [expandAmount, setExpandAmount] = useState(32);
-  const [expanding, setExpanding] = useState(false);
 
   // Replay mode
   const [replayOpen, setReplayOpen] = useState(false);
@@ -115,11 +118,10 @@ export function PixelCanvasStudio({
     moved: false,
   });
 
-  const sheetWidth = artwork.max_x - artwork.min_x + 1;
-  const sheetHeight = artwork.max_y - artwork.min_y + 1;
   const isMyTurn = artwork.current_turn_user_id === currentUser.id;
   const partner =
     artwork.creator_id === currentUser.id ? artwork.partner : artwork.creator;
+  const darkPaper = isDarkHex(artwork.bg_color);
 
   const stagedMap = useMemo(() => {
     const map = new Map<string, StagedPixel>();
@@ -142,27 +144,62 @@ export function PixelCanvasStudio({
     }
   }, [isMyTurn]);
 
-  const fitToSheet = useCallback(() => {
+  const computePaintedBounds = useCallback(
+    (includeStaged: boolean) => {
+      const points = includeStaged
+        ? [...pixels, ...stagedPixels]
+        : [...pixels];
+
+      if (points.length === 0) return null;
+
+      let minX = points[0].x;
+      let maxX = points[0].x;
+      let minY = points[0].y;
+      let maxY = points[0].y;
+      for (const p of points) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return { minX, maxX, minY, maxY };
+    },
+    [pixels, stagedPixels]
+  );
+
+  const fitToArtwork = useCallback(() => {
     const { width, height } = viewportSize;
     if (width <= 0 || height <= 0) return;
 
-    const padding = 88;
-    const availW = Math.max(120, width - padding);
-    const availH = Math.max(120, height - padding);
+    const bounds = computePaintedBounds(true);
+    if (!bounds) {
+      const zoom = 20;
+      setCamera({
+        zoom,
+        x: width / 2,
+        y: height / 2,
+      });
+      return;
+    }
+
+    const padCells = 6;
+    const spanW = bounds.maxX - bounds.minX + 1 + padCells * 2;
+    const spanH = bounds.maxY - bounds.minY + 1 + padCells * 2;
+
     const zoom = Math.max(
       1,
-      Math.min(32, Math.floor(Math.min(availW / sheetWidth, availH / sheetHeight) * 10) / 10)
+      Math.min(28, Math.floor(Math.min(width / spanW, height / spanH) * 10) / 10)
     );
 
-    const centerX = (artwork.min_x + artwork.max_x + 1) / 2;
-    const centerY = (artwork.min_y + artwork.max_y + 1) / 2;
+    const centerX = (bounds.minX + bounds.maxX + 1) / 2;
+    const centerY = (bounds.minY + bounds.maxY + 1) / 2;
 
     setCamera({
       zoom,
       x: width / 2 - centerX * zoom,
       y: height / 2 - centerY * zoom,
     });
-  }, [viewportSize, sheetWidth, sheetHeight, artwork.min_x, artwork.max_x, artwork.min_y, artwork.max_y]);
+  }, [viewportSize, computePaintedBounds]);
 
   // Observe container size
   useEffect(() => {
@@ -185,9 +222,9 @@ export function PixelCanvasStudio({
   useEffect(() => {
     if (!hasFittedOnce.current && viewportSize.width > 100) {
       hasFittedOnce.current = true;
-      fitToSheet();
+      fitToArtwork();
     }
-  }, [viewportSize.width, fitToSheet]);
+  }, [viewportSize.width, fitToArtwork]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -255,7 +292,7 @@ export function PixelCanvasStudio({
     return map;
   }, [replayOpen, replayTurn, artwork.history]);
 
-  // Draw canvas
+  // Draw unbounded dynamic pixel sheet
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -267,39 +304,14 @@ export function PixelCanvasStudio({
     canvas.height = Math.max(1, Math.floor(viewportSize.height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Outer desk background
-    ctx.fillStyle = "#EAE3D8";
+    // Fill entire viewport with paper tone — no fixed walls
+    ctx.fillStyle = artwork.bg_color;
     ctx.fillRect(0, 0, viewportSize.width, viewportSize.height);
 
-    const sheetLeft = camera.x + artwork.min_x * camera.zoom;
-    const sheetTop = camera.y + artwork.min_y * camera.zoom;
-    const sheetPxW = sheetWidth * camera.zoom;
-    const sheetPxH = sheetHeight * camera.zoom;
-
-    // Sheet drop shadow & background
-    ctx.fillStyle = "rgba(43, 40, 36, 0.08)";
-    ctx.fillRect(sheetLeft + 4, sheetTop + 6, sheetPxW, sheetPxH);
-
-    ctx.fillStyle = artwork.bg_color;
-    ctx.fillRect(sheetLeft, sheetTop, sheetPxW, sheetPxH);
-
-    // Compute visible cell bounds for viewport-culled drawing
-    const visMinX = Math.max(
-      artwork.min_x,
-      Math.floor(-camera.x / camera.zoom) - 1
-    );
-    const visMaxX = Math.min(
-      artwork.max_x,
-      Math.ceil((viewportSize.width - camera.x) / camera.zoom) + 1
-    );
-    const visMinY = Math.max(
-      artwork.min_y,
-      Math.floor(-camera.y / camera.zoom) - 1
-    );
-    const visMaxY = Math.min(
-      artwork.max_y,
-      Math.ceil((viewportSize.height - camera.y) / camera.zoom) + 1
-    );
+    const visMinX = Math.floor(-camera.x / camera.zoom) - 1;
+    const visMaxX = Math.ceil((viewportSize.width - camera.x) / camera.zoom) + 1;
+    const visMinY = Math.floor(-camera.y / camera.zoom) - 1;
+    const visMaxY = Math.ceil((viewportSize.height - camera.y) / camera.zoom) + 1;
 
     // Draw committed or replay pixels inside viewport
     if (replayPixelMap) {
@@ -343,60 +355,77 @@ export function PixelCanvasStudio({
         ctx.fillStyle = sp.color;
         ctx.fillRect(sx, sy, size, size);
 
-        // Highlight staged pixel border (warm amber if overwriting existing)
         const isOverwrite = pixelMap.has(pixelKey(sp.x, sp.y));
-        ctx.strokeStyle = isOverwrite ? "#C95D63" : "#2B2824";
+        ctx.strokeStyle = isOverwrite
+          ? "#C95D63"
+          : darkPaper
+            ? "#FFFFFF"
+            : "#2B2824";
         ctx.lineWidth = Math.max(1.5, Math.min(2.5, camera.zoom * 0.14));
-        ctx.strokeRect(sx + 0.5, sy + 0.5, Math.max(1, size - 1), Math.max(1, size - 1));
+        ctx.strokeRect(
+          sx + 0.5,
+          sy + 0.5,
+          Math.max(1, size - 1),
+          Math.max(1, size - 1)
+        );
       }
     }
 
-    // Draw subtle grid when zoomed in enough
+    // Subtle infinite grid across visible area when zoomed in
     if (showGrid && camera.zoom >= 7) {
-      ctx.strokeStyle = "rgba(43, 40, 36, 0.08)";
+      ctx.strokeStyle = darkPaper
+        ? "rgba(255, 255, 255, 0.08)"
+        : "rgba(43, 40, 36, 0.075)";
       ctx.lineWidth = 1;
       ctx.beginPath();
 
-      for (let x = visMinX; x <= visMaxX + 1; x++) {
-        if (x < artwork.min_x || x > artwork.max_x + 1) continue;
+      for (let x = visMinX; x <= visMaxX; x++) {
         const px = Math.floor(camera.x + x * camera.zoom) + 0.5;
-        ctx.moveTo(px, Math.max(sheetTop, 0));
-        ctx.lineTo(px, Math.min(sheetTop + sheetPxH, viewportSize.height));
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, viewportSize.height);
       }
 
-      for (let y = visMinY; y <= visMaxY + 1; y++) {
-        if (y < artwork.min_y || y > artwork.max_y + 1) continue;
+      for (let y = visMinY; y <= visMaxY; y++) {
         const py = Math.floor(camera.y + y * camera.zoom) + 0.5;
-        ctx.moveTo(Math.max(sheetLeft, 0), py);
-        ctx.lineTo(Math.min(sheetLeft + sheetPxW, viewportSize.width), py);
+        ctx.moveTo(0, py);
+        ctx.lineTo(viewportSize.width, py);
       }
       ctx.stroke();
     }
 
-    // Sheet border
-    ctx.strokeStyle = "#CFC5B6";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(sheetLeft + 0.5, sheetTop + 0.5, sheetPxW, sheetPxH);
+    // Subtle origin anchor dot at (0, 0) when canvas is still empty
+    if (pixels.length === 0 && stagedPixels.length === 0 && !replayOpen) {
+      const ox = Math.floor(camera.x + 0.5 * camera.zoom);
+      const oy = Math.floor(camera.y + 0.5 * camera.zoom);
+      ctx.fillStyle = darkPaper
+        ? "rgba(255, 255, 255, 0.28)"
+        : "rgba(43, 40, 36, 0.22)";
+      ctx.beginPath();
+      ctx.arc(ox, oy, Math.max(2, Math.min(4, camera.zoom * 0.16)), 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Hover indicator
     if (hoverCell && !replayOpen) {
       const hx = Math.floor(camera.x + hoverCell.x * camera.zoom);
       const hy = Math.floor(camera.y + hoverCell.y * camera.zoom);
       const size = Math.ceil(camera.zoom);
-      ctx.strokeStyle = "rgba(43, 40, 36, 0.55)";
+      ctx.strokeStyle = darkPaper
+        ? "rgba(255, 255, 255, 0.65)"
+        : "rgba(43, 40, 36, 0.55)";
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(hx + 0.5, hy + 0.5, Math.max(1, size - 1), Math.max(1, size - 1));
+      ctx.strokeRect(
+        hx + 0.5,
+        hy + 0.5,
+        Math.max(1, size - 1),
+        Math.max(1, size - 1)
+      );
     }
   }, [
     viewportSize,
     camera,
     artwork.bg_color,
-    artwork.min_x,
-    artwork.max_x,
-    artwork.min_y,
-    artwork.max_y,
-    sheetWidth,
-    sheetHeight,
+    darkPaper,
     pixels,
     pixelMap,
     stagedPixels,
@@ -414,15 +443,6 @@ export function PixelCanvasStudio({
     const localY = clientY - rect.top;
     const cellX = Math.floor((localX - camera.x) / camera.zoom);
     const cellY = Math.floor((localY - camera.y) / camera.zoom);
-
-    if (
-      cellX < artwork.min_x ||
-      cellX > artwork.max_x ||
-      cellY < artwork.min_y ||
-      cellY > artwork.max_y
-    ) {
-      return null;
-    }
     return { x: cellX, y: cellY };
   }
 
@@ -446,7 +466,6 @@ export function PixelCanvasStudio({
     setStagedPixels((prev) => {
       const existingIdx = prev.findIndex((p) => pixelKey(p.x, p.y) === key);
       if (existingIdx !== -1) {
-        // Clicking the same staged pixel with same color removes it; different color updates it
         if (prev[existingIdx].color === selectedColor) {
           return prev.filter((_, idx) => idx !== existingIdx);
         }
@@ -577,21 +596,6 @@ export function PixelCanvasStudio({
     }
   }
 
-  async function handleExpand(direction: ExpandDirection) {
-    setExpanding(true);
-    setErrorMsg(null);
-    try {
-      await expandBounds(direction, expandAmount);
-      setShowExpandMenu(false);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Could not expand canvas"
-      );
-    } finally {
-      setExpanding(false);
-    }
-  }
-
   async function handleSaveTurnLimit() {
     setSavingTurnLimit(true);
     setErrorMsg(null);
@@ -616,10 +620,21 @@ export function PixelCanvasStudio({
   }
 
   function handleExportPng() {
-    const scale = Math.max(1, Math.min(16, Math.floor(1024 / Math.max(sheetWidth, sheetHeight))));
+    const bounds = computePaintedBounds(false);
+    const pad = 2;
+    const minX = bounds ? bounds.minX - pad : 0;
+    const minY = bounds ? bounds.minY - pad : 0;
+    const exportW = bounds ? bounds.maxX - bounds.minX + 1 + pad * 2 : 64;
+    const exportH = bounds ? bounds.maxY - bounds.minY + 1 + pad * 2 : 64;
+
+    const scale = Math.max(
+      1,
+      Math.min(16, Math.floor(1024 / Math.max(exportW, exportH)))
+    );
+
     const out = document.createElement("canvas");
-    out.width = sheetWidth * scale;
-    out.height = sheetHeight * scale;
+    out.width = exportW * scale;
+    out.height = exportH * scale;
     const ctx = out.getContext("2d");
     if (!ctx) return;
 
@@ -629,8 +644,8 @@ export function PixelCanvasStudio({
     for (const px of pixels) {
       ctx.fillStyle = px.color;
       ctx.fillRect(
-        (px.x - artwork.min_x) * scale,
-        (px.y - artwork.min_y) * scale,
+        (px.x - minX) * scale,
+        (px.y - minY) * scale,
         scale,
         scale
       );
@@ -680,7 +695,7 @@ export function PixelCanvasStudio({
                 {artwork.title}
               </h1>
               <span className="hidden font-mono text-xs text-[#8C847A] sm:inline">
-                {sheetWidth}×{sheetHeight}
+                {artwork.pixel_count} px
               </span>
             </div>
             <div className="flex items-center gap-2 text-[11px] text-[#6E675F]">
@@ -732,10 +747,7 @@ export function PixelCanvasStudio({
           <div className="relative">
             <button
               type="button"
-              onClick={() => {
-                setShowTurnSettings((v) => !v);
-                setShowExpandMenu(false);
-              }}
+              onClick={() => setShowTurnSettings((v) => !v)}
               className="flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-white px-3 py-1.5 text-xs font-medium text-[#2B2824] hover:bg-[#FAF7F2]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#6E675F]" />
@@ -779,78 +791,6 @@ export function PixelCanvasStudio({
             )}
           </div>
 
-          {/* Expand sheet bounds */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setShowExpandMenu((v) => !v);
-                setShowTurnSettings(false);
-              }}
-              className="flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-white px-3 py-1.5 text-xs font-medium text-[#2B2824] hover:bg-[#FAF7F2]"
-            >
-              <Expand className="h-3.5 w-3.5 text-[#6E675F]" />
-              Expand sheet
-            </button>
-
-            {showExpandMenu && (
-              <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-[#E6DFD5] bg-white p-4 shadow-lg">
-                <p className="text-xs font-semibold text-[#2B2824]">
-                  Extend canvas bounds
-                </p>
-                <p className="mt-0.5 text-[11px] text-[#6E675F]">
-                  Grow the sheet without shifting existing pixels.
-                </p>
-
-                <div className="mt-3 flex items-center gap-1.5">
-                  {[16, 32, 64, 128].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setExpandAmount(amt)}
-                      className={`flex-1 rounded-lg border py-1 font-mono text-[11px] ${
-                        expandAmount === amt
-                          ? "border-[#2B2824] bg-[#2B2824] text-white"
-                          : "border-[#E6DFD5] bg-[#FAF7F2] text-[#2B2824]"
-                      }`}
-                    >
-                      +{amt}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-3 grid grid-cols-2 gap-1.5 text-xs">
-                  {(
-                    [
-                      ["top", "Top"],
-                      ["bottom", "Bottom"],
-                      ["left", "Left"],
-                      ["right", "Right"],
-                    ] as const
-                  ).map(([dir, label]) => (
-                    <button
-                      key={dir}
-                      type="button"
-                      disabled={expanding}
-                      onClick={() => handleExpand(dir)}
-                      className="rounded-xl border border-[#E6DFD5] bg-[#FAF7F2] py-1.5 font-medium text-[#2B2824] hover:border-[#2B2824] disabled:opacity-50"
-                    >
-                      + {label}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  disabled={expanding}
-                  onClick={() => handleExpand("all")}
-                  className="mt-1.5 w-full rounded-xl bg-[#2B2824] py-1.5 text-xs font-medium text-white hover:bg-[#3F3B36] disabled:opacity-50"
-                >
-                  {expanding ? "Expanding..." : `Expand all sides (+${expandAmount})`}
-                </button>
-              </div>
-            )}
-          </div>
-
           <button
             type="button"
             onClick={() => {
@@ -886,7 +826,7 @@ export function PixelCanvasStudio({
         </div>
       </header>
 
-      {/* Main Canvas Area */}
+      {/* Main Unbounded Canvas Area */}
       <div ref={containerRef} className="relative flex-1 overflow-hidden">
         <canvas
           ref={canvasRef}
@@ -899,7 +839,7 @@ export function PixelCanvasStudio({
           }}
           onWheel={handleWheel}
           onContextMenu={(e) => e.preventDefault()}
-          className={`h-full w-full block ${
+          className={`block h-full w-full ${
             tool === "pan" || spacePressed
               ? "cursor-grab active:cursor-grabbing"
               : tool === "eyedropper"
@@ -934,9 +874,9 @@ export function PixelCanvasStudio({
             </button>
             <button
               type="button"
-              onClick={fitToSheet}
+              onClick={fitToArtwork}
               className="rounded-xl p-1.5 text-[#6E675F] hover:bg-[#FAF7F2] hover:text-[#2B2824]"
-              title="Fit sheet to screen"
+              title="Center artwork"
             >
               <Maximize2 className="h-4 w-4" />
             </button>
@@ -961,6 +901,13 @@ export function PixelCanvasStudio({
             </div>
           )}
         </div>
+
+        {/* Gentle empty-canvas hint */}
+        {pixels.length === 0 && stagedPixels.length === 0 && !replayOpen && (
+          <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-[#E6DFD5] bg-white/90 px-4 py-1.5 text-xs text-[#6E675F] shadow-xs backdrop-blur-xs">
+            Click any square to begin · Pan anywhere to grow your sheet
+          </div>
+        )}
 
         {/* Inline Notice / Error */}
         {errorMsg && (
@@ -1103,7 +1050,7 @@ export function PixelCanvasStudio({
               ))}
 
               <label
-                className="flex h-6 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E6DFD5] bg-[#FAF7F2] px-2 text-[11px] font-mono text-[#6E675F] hover:border-[#C8BFB2]"
+                className="flex h-6 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E6DFD5] bg-[#FAF7F2] px-2 font-mono text-[11px] text-[#6E675F] hover:border-[#C8BFB2]"
                 title="Custom color"
               >
                 <input

@@ -3,7 +3,6 @@ import type {
   ArtworkDetailDTO,
   ArtworkSummaryDTO,
   CommitTurnResult,
-  ExpandDirection,
   PixelDTO,
   PixelHistoryDTO,
   ProfileDTO,
@@ -263,8 +262,6 @@ export async function createArtwork(
   supabase: SupabaseClient,
   input: {
     title: string;
-    width: number;
-    height: number;
     pixelsPerTurn: number;
     bgColor: string;
   }
@@ -273,8 +270,6 @@ export async function createArtwork(
 
   const { data, error } = await supabase.rpc("create_artwork", {
     p_title: input.title,
-    p_width: input.width,
-    p_height: input.height,
     p_pixels_per_turn: input.pixelsPerTurn,
     p_bg_color: input.bgColor,
   });
@@ -322,27 +317,6 @@ export async function commitArtworkTurn(
   }
 
   return data as CommitTurnResult;
-}
-
-export async function expandArtworkBounds(
-  supabase: SupabaseClient,
-  artworkId: string,
-  direction: ExpandDirection,
-  amount: number
-) {
-  await requireAuthenticatedUser(supabase);
-
-  const { data, error } = await supabase.rpc("expand_artwork_bounds", {
-    p_artwork_id: artworkId,
-    p_direction: direction,
-    p_amount: amount,
-  });
-
-  if (error) {
-    throw new ServiceError(error.message, 400);
-  }
-
-  return data;
 }
 
 export async function updateArtworkPixelsPerTurn(

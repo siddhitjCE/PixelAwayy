@@ -8,8 +8,7 @@ import { Loader2, ArrowLeft } from "lucide-react";
 interface InvitePreview {
   id: string;
   title: string;
-  width: number;
-  height: number;
+  pixel_count: number;
   pixels_per_turn: number;
   creator_name: string;
   is_available: boolean;
@@ -105,9 +104,9 @@ export function InviteJoinClient({
 
             <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[#E6DFD5] bg-[#FAF7F2] p-3.5 text-xs">
               <div>
-                <span className="block text-[#8C847A]">Sheet Size</span>
+                <span className="block text-[#8C847A]">Pixels Placed</span>
                 <span className="font-mono font-medium text-[#2B2824]">
-                  {preview.width} × {preview.height}
+                  {preview.pixel_count}
                 </span>
               </div>
               <div>

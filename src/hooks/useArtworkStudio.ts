@@ -5,7 +5,6 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type {
   ArtworkDetailDTO,
   CommitTurnResult,
-  ExpandDirection,
   PixelDTO,
   StagedPixel,
 } from "@/types/pixelaway";
@@ -161,19 +160,6 @@ export function useArtworkStudio(
     return json as CommitTurnResult;
   }
 
-  async function expandBounds(direction: ExpandDirection, amount: number) {
-    const res = await fetch(`/api/artworks/${artwork.id}/expand`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ direction, amount }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      throw new Error(json.error ?? "Failed to expand canvas");
-    }
-    await refreshArtwork();
-  }
-
   async function updatePixelsPerTurn(pixelsPerTurn: number) {
     const res = await fetch(`/api/artworks/${artwork.id}/settings`, {
       method: "PATCH",
@@ -194,7 +180,6 @@ export function useArtworkStudio(
     partnerOnline,
     refreshArtwork,
     commitTurn,
-    expandBounds,
     updatePixelsPerTurn,
   };
 }
