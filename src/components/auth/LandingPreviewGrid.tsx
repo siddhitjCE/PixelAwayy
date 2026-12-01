@@ -87,9 +87,7 @@ export function LandingPreviewGrid() {
 
   const hoveredCell = hoveredKey ? cells[hoveredKey] : null;
   const statusText =
-    placedCount === 0
-      ? "Sam left a bud · Tap to add yours"
-      : "You added a mark · One turn at a time";
+    placedCount === 0 ? "Tap to add yours" : "One turn at a time";
 
   return (
     <div className="paper-surface rounded-3xl p-4">
