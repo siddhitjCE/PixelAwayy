@@ -7,11 +7,12 @@ import {
   Play,
   RotateCcw,
 } from "lucide-react";
+import type { TurnAuthorInfo } from "@/components/canvas/studioUtils";
 
 export const REPLAY_SPEEDS = [
-  { label: "Slow", ms: 900 },
-  { label: "Gentle", ms: 480 },
-  { label: "Brisk", ms: 240 },
+  { label: "1x", ms: 800 },
+  { label: "2x", ms: 400 },
+  { label: "4x", ms: 200 },
 ] as const;
 
 interface ReplayBarProps {
@@ -19,7 +20,7 @@ interface ReplayBarProps {
   replayTurn: number;
   maxTurn: number;
   replaySpeedMs: number;
-  replayAuthor: string | null;
+  replayAuthor: TurnAuthorInfo | null;
   onTogglePlay: () => void;
   onRestart: () => void;
   onScrub: (turn: number) => void;
@@ -93,7 +94,7 @@ export function ReplayBar({
         </button>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <input
           type="range"
           min={0}
@@ -105,8 +106,17 @@ export function ReplayBar({
         />
         <span className="font-mono text-xs text-[var(--ink-secondary)]">
           Turn {replayTurn} / {maxTurn}
-          {replayAuthor ? ` · ${replayAuthor}` : ""}
         </span>
+
+        {replayAuthor && (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-primary)]">
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: replayAuthor.color }}
+            />
+            {replayAuthor.name}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-1 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-0.5">
@@ -115,7 +125,7 @@ export function ReplayBar({
             key={speed.label}
             type="button"
             onClick={() => onChangeSpeed(speed.ms)}
-            className={`calm-transition rounded-lg px-2.5 py-1 text-[11px] font-medium ${
+            className={`calm-transition rounded-lg px-2.5 py-1 font-mono text-[11px] font-medium ${
               replaySpeedMs === speed.ms
                 ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-[var(--shadow-xs)]"
                 : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"

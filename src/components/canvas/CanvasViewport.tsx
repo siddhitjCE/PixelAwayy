@@ -9,7 +9,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { Compass, Grid3X3, Map as MapIcon, Maximize2, Minimize2, ZoomIn, ZoomOut } from "lucide-react";
+import { Compass, Grid3X3, Map as MapIcon, Maximize2, Minimize2, Sparkles, X, ZoomIn, ZoomOut } from "lucide-react";
+import { formatRelativeTime } from "@/lib/format";
 import { pixelKey } from "@/hooks/useArtworkStudio";
 import {
   computeBounds,
@@ -46,6 +47,10 @@ interface CanvasViewportProps {
   partner: ProfileDTO | null;
   latestPartnerTurn: RecentTurnInfo | null;
   highlightLastTurn: boolean;
+  onHideLastTurn: () => void;
+  onFocusLastTurn: () => void;
+  partnerArrivalCount: number | null;
+  onDismissArrivalToast: () => void;
   focusRequest: FocusRequest | null;
   errorMsg: string | null;
   onCellAction: (x: number, y: number, addOnly?: boolean) => void;
@@ -72,6 +77,10 @@ export function CanvasViewport({
   partner,
   latestPartnerTurn,
   highlightLastTurn,
+  onHideLastTurn,
+  onFocusLastTurn,
+  partnerArrivalCount,
+  onDismissArrivalToast,
   focusRequest,
   errorMsg,
   onCellAction,
@@ -418,6 +427,15 @@ export function CanvasViewport({
         ) {
           continue;
         }
+        const isHighlighted =
+          highlightLastTurn &&
+          latestPartnerTurn &&
+          latestPartnerTurn.keys.has(pixelKey(px.x, px.y));
+
+        ctx.save();
+        if (highlightLastTurn && latestPartnerTurn && !isHighlighted) {
+          ctx.globalAlpha = 0.62;
+        }
         ctx.fillStyle = px.color;
         ctx.fillRect(
           Math.floor(camera.x + px.x * camera.zoom),
@@ -425,18 +443,15 @@ export function CanvasViewport({
           Math.ceil(camera.zoom),
           Math.ceil(camera.zoom)
         );
+        ctx.restore();
 
         // Optional soft highlight around partner's latest turn
-        if (
-          highlightLastTurn &&
-          latestPartnerTurn &&
-          latestPartnerTurn.keys.has(pixelKey(px.x, px.y))
-        ) {
+        if (isHighlighted) {
           const lx = Math.floor(camera.x + px.x * camera.zoom);
           const ly = Math.floor(camera.y + px.y * camera.zoom);
           const size = Math.ceil(camera.zoom);
-          ctx.strokeStyle = "rgba(217, 119, 87, 0.85)";
-          ctx.lineWidth = Math.max(1.5, Math.min(2.5, camera.zoom * 0.12));
+          ctx.strokeStyle = "rgba(217, 119, 87, 0.92)";
+          ctx.lineWidth = Math.max(1.5, Math.min(3, camera.zoom * 0.14));
           ctx.strokeRect(
             lx + 0.5,
             ly + 0.5,
@@ -1018,6 +1033,61 @@ export function CanvasViewport({
       {pixels.length === 0 && stagedPixels.length === 0 && !replayOpen && (
         <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-1.5 text-xs text-[var(--ink-secondary)] shadow-[var(--shadow-soft)] backdrop-blur-md">
           Click any square to begin · Pan anywhere to grow your sheet
+        </div>
+      )}
+
+      {/* Last-turn spotlight pill */}
+      {highlightLastTurn && latestPartnerTurn && !replayOpen && (
+        <div className="animate-gentle-in absolute left-1/2 top-4 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--badge-active-border)] bg-[var(--bg-paper-glass)] py-1 pl-3 pr-1.5 text-xs text-[var(--ink-primary)] shadow-[var(--shadow-soft)] backdrop-blur-md">
+          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent-warm)]" />
+          <span className="whitespace-nowrap">
+            {partner?.display_name ?? "Partner"} · {latestPartnerTurn.count} px (
+            {formatRelativeTime(latestPartnerTurn.createdAt) || "recent"})
+          </span>
+          <button
+            type="button"
+            onClick={onFocusLastTurn}
+            className="calm-transition rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium hover:bg-[var(--bg-hover)]"
+          >
+            Focus
+          </button>
+          <button
+            type="button"
+            onClick={onHideLastTurn}
+            className="calm-transition rounded-full p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+            aria-label="Hide last turn spotlight"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
+
+      {/* Live partner turn arrival notification */}
+      {partnerArrivalCount !== null && !highlightLastTurn && !replayOpen && (
+        <div className="animate-gentle-in absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[var(--badge-turn-border)] bg-[var(--bg-paper-glass)] py-1.5 pl-3.5 pr-2 text-xs text-[var(--ink-primary)] shadow-[var(--shadow-float)] backdrop-blur-md">
+          <span className="animate-breathe h-2 w-2 rounded-full bg-[var(--accent-sage)]" />
+          <span>
+            {partner?.display_name ?? "Partner"} placed {partnerArrivalCount}{" "}
+            {partnerArrivalCount === 1 ? "pixel" : "pixels"}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              onFocusLastTurn();
+              onDismissArrivalToast();
+            }}
+            className="calm-transition rounded-full bg-[var(--btn-primary-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)]"
+          >
+            View
+          </button>
+          <button
+            type="button"
+            onClick={onDismissArrivalToast}
+            className="rounded-full p-1 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+            aria-label="Dismiss notification"
+          >
+            <X className="h-3 w-3" />
+          </button>
         </div>
       )}
 

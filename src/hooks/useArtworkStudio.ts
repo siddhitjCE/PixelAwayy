@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type {
   ArtworkDetailDTO,
   CommitTurnResult,
   PixelDTO,
+  PixelHistoryDTO,
   StagedPixel,
 } from "@/types/pixelaway";
+
+export type RealtimeStatus = "connecting" | "live" | "reconnecting";
 
 export function pixelKey(x: number, y: number): string {
   return `${x},${y}`;
@@ -20,6 +23,13 @@ export function useArtworkStudio(
   const [artwork, setArtwork] = useState<ArtworkDetailDTO>(initialArtwork);
   const [pixels, setPixels] = useState<PixelDTO[]>(initialArtwork.pixels);
   const [partnerOnline, setPartnerOnline] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] =
+    useState<RealtimeStatus>("connecting");
+
+  const artworkRef = useRef(artwork);
+  artworkRef.current = artwork;
+  const pixelsRef = useRef(pixels);
+  pixelsRef.current = pixels;
 
   const pixelMap = useMemo(() => {
     const map = new Map<string, PixelDTO>();
@@ -48,6 +58,7 @@ export function useArtworkStudio(
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     const artworkId = initialArtwork.id;
+    setRealtimeStatus("connecting");
 
     const dbChannel = supabase
       .channel(`artwork-db-${artworkId}`)
@@ -72,7 +83,8 @@ export function useArtworkStudio(
             ),
             turn_number: Number(updated.turn_number ?? prev.turn_number),
             pixel_count: Number(updated.pixel_count ?? prev.pixel_count),
-            partner_id: (updated.partner_id as string | null) ?? prev.partner_id,
+            partner_id:
+              (updated.partner_id as string | null) ?? prev.partner_id,
             current_turn_user_id:
               (updated.current_turn_user_id as string | null) ?? null,
             invite_code: (updated.invite_code as string | null) ?? null,
@@ -112,7 +124,17 @@ export function useArtworkStudio(
           }
         }
       )
-      .subscribe();
+      .subscribe((status: string) => {
+        if (status === "SUBSCRIBED") {
+          setRealtimeStatus("live");
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          setRealtimeStatus("reconnecting");
+        }
+      });
 
     const presenceChannel = supabase.channel(`artwork-presence-${artworkId}`, {
       config: { presence: { key: currentUserId } },
@@ -145,19 +167,106 @@ export function useArtworkStudio(
     staged: StagedPixel[],
     confirmOverwrite: boolean
   ): Promise<CommitTurnResult> {
-    const res = await fetch(`/api/artworks/${artwork.id}/turns`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pixels: staged, confirmOverwrite }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      throw new Error(json.error ?? "Failed to place pixels");
+    const prevArtwork = artworkRef.current;
+    const prevPixels = pixelsRef.current;
+
+    // Predict whether any staged coordinate overwrites an existing cell
+    const hasLocalConflict = staged.some((sp) =>
+      pixelMap.has(pixelKey(sp.x, sp.y))
+    );
+    const applyOptimistically = confirmOverwrite || !hasLocalConflict;
+
+    if (applyOptimistically) {
+      const nowIso = new Date().toISOString();
+      const nextTurnNumber = prevArtwork.turn_number + 1;
+      const nextTurnUserId = !prevArtwork.partner_id
+        ? null
+        : currentUserId === prevArtwork.creator_id
+          ? prevArtwork.partner_id
+          : prevArtwork.creator_id;
+
+      const updatedMap = new Map<string, PixelDTO>();
+      for (const p of prevPixels) {
+        updatedMap.set(pixelKey(p.x, p.y), p);
+      }
+
+      const optimisticHistory: PixelHistoryDTO[] = [];
+      staged.forEach((sp, idx) => {
+        const key = pixelKey(sp.x, sp.y);
+        const existing = updatedMap.get(key);
+        updatedMap.set(key, {
+          x: sp.x,
+          y: sp.y,
+          color: sp.color,
+          placed_by: currentUserId,
+          updated_at: nowIso,
+        });
+        optimisticHistory.push({
+          id: -1 - idx - Date.now(),
+          turn_number: nextTurnNumber,
+          x: sp.x,
+          y: sp.y,
+          color: sp.color,
+          previous_color: existing?.color ?? null,
+          placed_by: currentUserId,
+          created_at: nowIso,
+        });
+      });
+
+      setPixels(Array.from(updatedMap.values()));
+      setArtwork((prev) => ({
+        ...prev,
+        turn_number: nextTurnNumber,
+        current_turn_user_id: nextTurnUserId,
+        pixel_count: updatedMap.size,
+        updated_at: nowIso,
+        history: [...prev.history, ...optimisticHistory],
+      }));
     }
-    if (json.status === "committed") {
-      await refreshArtwork();
+
+    try {
+      const res = await fetch(`/api/artworks/${prevArtwork.id}/turns`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pixels: staged, confirmOverwrite }),
+      });
+      const json = await res.json();
+
+      if (!res.ok) {
+        if (applyOptimistically) {
+          setPixels(prevPixels);
+          setArtwork(prevArtwork);
+        }
+        throw new Error(json.error ?? "Failed to place pixels");
+      }
+
+      if (json.status === "needs_confirmation") {
+        if (applyOptimistically) {
+          setPixels(prevPixels);
+          setArtwork(prevArtwork);
+        }
+        return json as CommitTurnResult;
+      }
+
+      if (json.status === "committed") {
+        setArtwork((prev) => ({
+          ...prev,
+          turn_number: Number(json.turn_number ?? prev.turn_number),
+          current_turn_user_id:
+            (json.current_turn_user_id as string | null) ?? null,
+          pixel_count: Number(json.pixel_count ?? prev.pixel_count),
+        }));
+        void refreshArtwork();
+      }
+
+      return json as CommitTurnResult;
+    } catch (err) {
+      if (applyOptimistically) {
+        setPixels(prevPixels);
+        setArtwork(prevArtwork);
+      }
+      throw err;
     }
-    return json as CommitTurnResult;
   }
 
   async function updatePixelsPerTurn(pixelsPerTurn: number) {
@@ -178,6 +287,7 @@ export function useArtworkStudio(
     pixels,
     pixelMap,
     partnerOnline,
+    realtimeStatus,
     refreshArtwork,
     commitTurn,
     updatePixelsPerTurn,

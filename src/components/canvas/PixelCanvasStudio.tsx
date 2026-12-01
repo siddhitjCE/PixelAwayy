@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STUDIO_PALETTE } from "@/lib/palette";
 import {
   getSoundEnabled,
@@ -25,7 +25,7 @@ import { TurnActivityPanel } from "@/components/canvas/TurnActivityPanel";
 import {
   exportArtworkPng,
   getLatestPartnerTurn,
-  getTurnAuthorLabel,
+  getTurnAuthor,
   isDarkHex,
   type ToolMode,
 } from "@/components/canvas/studioUtils";
@@ -50,6 +50,8 @@ export function PixelCanvasStudio({
     pixels,
     pixelMap,
     partnerOnline,
+    realtimeStatus,
+    refreshArtwork,
     commitTurn,
     updatePixelsPerTurn,
   } = useArtworkStudio(initialArtwork, currentUser.id);
@@ -64,6 +66,9 @@ export function PixelCanvasStudio({
   const [highlightLastTurn, setHighlightLastTurn] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const [partnerArrivalCount, setPartnerArrivalCount] = useState<number | null>(
+    null
+  );
 
   const [submitting, setSubmitting] = useState(false);
   const [conflicts, setConflicts] = useState<OverwriteConflict[]>([]);
@@ -80,7 +85,7 @@ export function PixelCanvasStudio({
   const [replayTurn, setReplayTurn] = useState(0);
   const [replayPlaying, setReplayPlaying] = useState(false);
   const [replaySpeedMs, setReplaySpeedMs] = useState<number>(
-    REPLAY_SPEEDS[1].ms
+    REPLAY_SPEEDS[0].ms
   );
 
   const isMyTurn = artwork.current_turn_user_id === currentUser.id;
@@ -105,28 +110,53 @@ export function PixelCanvasStudio({
     [artwork.history, partner?.id]
   );
 
+  // Notify gently when partner finishes a new turn while studio is open
+  const seenPartnerTurnRef = useRef<number>(latestPartnerTurn?.turnNumber ?? 0);
+  useEffect(() => {
+    const currentTurnNum = latestPartnerTurn?.turnNumber ?? 0;
+    if (currentTurnNum > seenPartnerTurnRef.current) {
+      seenPartnerTurnRef.current = currentTurnNum;
+      setPartnerArrivalCount(latestPartnerTurn?.count ?? null);
+      playPickChime(soundEnabled);
+      const timer = window.setTimeout(() => {
+        setPartnerArrivalCount(null);
+      }, 7000);
+      return () => window.clearTimeout(timer);
+    }
+    seenPartnerTurnRef.current = currentTurnNum;
+  }, [latestPartnerTurn?.turnNumber, latestPartnerTurn?.count, soundEnabled]);
+
   // Keep draft synced when partner updates pixels_per_turn
   useEffect(() => {
     setTurnLimitDraft(artwork.pixels_per_turn);
     setStagedPixels((prev) => prev.slice(0, artwork.pixels_per_turn));
   }, [artwork.pixels_per_turn]);
 
-  // Clear staged pixels if turn passes away
+  // Clear staged pixels if turn passes away (outside optimistic submit)
   useEffect(() => {
-    if (!isMyTurn) {
+    if (!isMyTurn && !submitting) {
       setStagedPixels([]);
     }
-  }, [isMyTurn]);
+  }, [isMyTurn, submitting]);
 
   const submitTurn = useCallback(
     async (confirmOverwrite: boolean) => {
       if (stagedPixels.length === 0 || submitting) return;
+      const submittedSnapshot = [...stagedPixels];
+      const hasLocalConflict = submittedSnapshot.some((sp) =>
+        pixelMap.has(pixelKey(sp.x, sp.y))
+      );
+
       setSubmitting(true);
       setErrorMsg(null);
+      if (confirmOverwrite || !hasLocalConflict) {
+        setStagedPixels([]);
+      }
 
       try {
-        const result = await commitTurn(stagedPixels, confirmOverwrite);
+        const result = await commitTurn(submittedSnapshot, confirmOverwrite);
         if (result.status === "needs_confirmation") {
+          setStagedPixels(submittedSnapshot);
           setConflicts(result.conflicts);
           return;
         }
@@ -134,6 +164,7 @@ export function PixelCanvasStudio({
         setConflicts([]);
         setStagedPixels([]);
       } catch (err) {
+        setStagedPixels(submittedSnapshot);
         setErrorMsg(
           err instanceof Error ? err.message : "Could not place pixels"
         );
@@ -141,7 +172,7 @@ export function PixelCanvasStudio({
         setSubmitting(false);
       }
     },
-    [stagedPixels, submitting, commitTurn, soundEnabled]
+    [stagedPixels, submitting, pixelMap, commitTurn, soundEnabled]
   );
 
   // Keyboard shortcuts
@@ -252,7 +283,7 @@ export function PixelCanvasStudio({
   const replayAuthor = useMemo(
     () =>
       replayOpen
-        ? getTurnAuthorLabel(artwork.history, replayTurn, currentUser, partner)
+        ? getTurnAuthor(artwork.history, replayTurn, currentUser, partner)
         : null,
     [replayOpen, artwork.history, replayTurn, currentUser, partner]
   );
@@ -321,6 +352,12 @@ export function PixelCanvasStudio({
     ]
   );
 
+  const handleFocusLastTurn = useCallback(() => {
+    if (!latestPartnerTurn) return;
+    setHighlightLastTurn(true);
+    setFocusRequest({ points: latestPartnerTurn.points, id: Date.now() });
+  }, [latestPartnerTurn]);
+
   async function handleSaveTurnLimit() {
     setSavingTurnLimit(true);
     setErrorMsg(null);
@@ -361,8 +398,11 @@ export function PixelCanvasStudio({
     <div className="flex h-screen flex-col overflow-hidden bg-[var(--bg-canvas)]">
       <StudioHeader
         artwork={artwork}
+        currentUser={currentUser}
         partner={partner}
         partnerOnline={partnerOnline}
+        realtimeStatus={realtimeStatus}
+        onRefreshArtwork={() => void refreshArtwork()}
         isMyTurn={isMyTurn}
         copiedInvite={copiedInvite}
         onCopyInvite={handleCopyInvite}
@@ -370,7 +410,18 @@ export function PixelCanvasStudio({
         onToggleSound={handleToggleSound}
         latestPartnerTurn={latestPartnerTurn}
         highlightLastTurn={highlightLastTurn}
-        onToggleHighlightLastTurn={() => setHighlightLastTurn((v) => !v)}
+        onToggleHighlightLastTurn={() => {
+          setHighlightLastTurn((prev) => {
+            const next = !prev;
+            if (next && latestPartnerTurn) {
+              setFocusRequest({
+                points: latestPartnerTurn.points,
+                id: Date.now(),
+              });
+            }
+            return next;
+          });
+        }}
         activityOpen={activityOpen}
         onToggleActivity={() => setActivityOpen((v) => !v)}
         turnLimitDraft={turnLimitDraft}
@@ -417,6 +468,10 @@ export function PixelCanvasStudio({
         partner={partner}
         latestPartnerTurn={latestPartnerTurn}
         highlightLastTurn={highlightLastTurn}
+        onHideLastTurn={() => setHighlightLastTurn(false)}
+        onFocusLastTurn={handleFocusLastTurn}
+        partnerArrivalCount={partnerArrivalCount}
+        onDismissArrivalToast={() => setPartnerArrivalCount(null)}
         focusRequest={focusRequest}
         errorMsg={errorMsg}
         onCellAction={handleCellAction}
@@ -427,9 +482,16 @@ export function PixelCanvasStudio({
             history={artwork.history}
             currentUser={currentUser}
             partner={partner}
+            latestPartnerTurnNumber={latestPartnerTurn?.turnNumber ?? null}
             onFocusPoints={(points) =>
               setFocusRequest({ points, id: Date.now() })
             }
+            onReplayFromTurn={(turnNum) => {
+              setActivityOpen(false);
+              setReplayTurn(turnNum);
+              setReplayOpen(true);
+              setReplayPlaying(false);
+            }}
           />
         }
       />

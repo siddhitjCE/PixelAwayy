@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { X } from "lucide-react";
+import { Play, X } from "lucide-react";
 import { formatRelativeTime } from "@/lib/format";
 import type { PixelHistoryDTO, ProfileDTO } from "@/types/pixelaway";
 
@@ -20,7 +20,9 @@ interface TurnActivityPanelProps {
   history: PixelHistoryDTO[];
   currentUser: ProfileDTO;
   partner: ProfileDTO | null;
+  latestPartnerTurnNumber: number | null;
   onFocusPoints: (points: Array<{ x: number; y: number }>) => void;
+  onReplayFromTurn: (turnNumber: number) => void;
 }
 
 export function TurnActivityPanel({
@@ -29,7 +31,9 @@ export function TurnActivityPanel({
   history,
   currentUser,
   partner,
+  latestPartnerTurnNumber,
   onFocusPoints,
+  onReplayFromTurn,
 }: TurnActivityPanelProps) {
   useEffect(() => {
     if (!open) return;
@@ -112,44 +116,73 @@ export function TurnActivityPanel({
             No turns placed yet.
           </p>
         ) : (
-          turns.map((turn) => (
-            <button
-              key={turn.turnNumber}
-              type="button"
-              onClick={() => onFocusPoints(turn.points)}
-              className="calm-transition flex w-full items-center justify-between gap-2 rounded-2xl border border-transparent px-3 py-2 text-left hover:border-[var(--border-soft)] hover:bg-[var(--bg-paper)]"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: turn.authorColor }}
-                  />
-                  <span className="truncate text-xs font-medium text-[var(--ink-primary)]">
-                    {turn.authorName}
-                  </span>
-                  <span className="font-mono text-[10px] text-[var(--ink-muted)]">
-                    T{turn.turnNumber}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">
-                  {turn.points.length}{" "}
-                  {turn.points.length === 1 ? "pixel" : "pixels"} ·{" "}
-                  {formatRelativeTime(turn.createdAt)}
-                </p>
-              </div>
+          turns.map((turn) => {
+            const isLatestPartner =
+              latestPartnerTurnNumber !== null &&
+              turn.turnNumber === latestPartnerTurnNumber;
 
-              <div className="flex shrink-0 items-center gap-1">
-                {turn.colors.map((c) => (
-                  <span
-                    key={`${turn.turnNumber}-${c}`}
-                    className="h-3 w-3 rounded-[4px] border border-black/10"
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
+            return (
+              <div
+                key={turn.turnNumber}
+                className={`calm-transition group flex items-center justify-between gap-2 rounded-2xl border px-2.5 py-2 ${
+                  isLatestPartner
+                    ? "border-[var(--badge-active-border)] bg-[var(--badge-active-bg)]/60"
+                    : "border-transparent hover:border-[var(--border-soft)] hover:bg-[var(--bg-paper)]"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onFocusPoints(turn.points)}
+                  className="min-w-0 flex-1 text-left"
+                  title="Jump to this turn on the sheet"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: turn.authorColor }}
+                    />
+                    <span className="truncate text-xs font-medium text-[var(--ink-primary)]">
+                      {turn.authorName}
+                    </span>
+                    <span className="font-mono text-[10px] text-[var(--ink-muted)]">
+                      T{turn.turnNumber}
+                    </span>
+                    {isLatestPartner && (
+                      <span className="rounded-full bg-[var(--badge-active-bg)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--badge-active-ink)]">
+                        Last
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">
+                    {turn.points.length}{" "}
+                    {turn.points.length === 1 ? "pixel" : "pixels"} ·{" "}
+                    {formatRelativeTime(turn.createdAt)}
+                  </p>
+                </button>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex items-center gap-0.5">
+                    {turn.colors.map((c) => (
+                      <span
+                        key={`${turn.turnNumber}-${c}`}
+                        className="h-3 w-3 rounded-[4px] border border-black/10"
+                        style={{ backgroundColor: c }}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onReplayFromTurn(turn.turnNumber)}
+                    className="calm-transition rounded-lg p-1 text-[var(--ink-muted)] opacity-60 hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] group-hover:opacity-100"
+                    title={`Replay from turn ${turn.turnNumber}`}
+                    aria-label={`Replay from turn ${turn.turnNumber}`}
+                  >
+                    <Play className="h-3 w-3" />
+                  </button>
+                </div>
               </div>
-            </button>
-          ))
+            );
+          })
         )}
       </div>
     </aside>

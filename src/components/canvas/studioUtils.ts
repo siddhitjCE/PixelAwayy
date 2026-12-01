@@ -23,8 +23,14 @@ export interface CanvasRipple {
 export interface RecentTurnInfo {
   turnNumber: number;
   keys: Set<string>;
+  points: Array<{ x: number; y: number }>;
   count: number;
   createdAt: string;
+}
+
+export interface TurnAuthorInfo {
+  name: string;
+  color: string;
 }
 
 export function isDarkHex(hex: string): boolean {
@@ -109,31 +115,38 @@ export function getLatestPartnerTurn(
   if (latestTurn < 0) return null;
 
   const keys = new Set<string>();
+  const points: Array<{ x: number; y: number }> = [];
   for (const entry of history) {
     if (entry.turn_number === latestTurn) {
       keys.add(pixelKey(entry.x, entry.y));
+      points.push({ x: entry.x, y: entry.y });
     }
   }
 
   return {
     turnNumber: latestTurn,
     keys,
+    points,
     count: keys.size,
     createdAt: latestCreatedAt,
   };
 }
 
-export function getTurnAuthorLabel(
+export function getTurnAuthor(
   history: PixelHistoryDTO[],
   turnNumber: number,
   currentUser: ProfileDTO,
   partner: ProfileDTO | null
-): string | null {
+): TurnAuthorInfo | null {
   if (turnNumber <= 0) return null;
   const match = history.find((entry) => entry.turn_number === turnNumber);
   if (!match?.placed_by) return null;
-  if (match.placed_by === currentUser.id) return currentUser.display_name;
-  if (partner && match.placed_by === partner.id) return partner.display_name;
+  if (match.placed_by === currentUser.id) {
+    return { name: "You", color: currentUser.avatar_color };
+  }
+  if (partner && match.placed_by === partner.id) {
+    return { name: partner.display_name, color: partner.avatar_color };
+  }
   return null;
 }
 
@@ -174,7 +187,10 @@ export function exportArtworkPng(
   }
 
   const link = document.createElement("a");
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
   link.download = `${slug || "pixel-away"}.png`;
   link.href = out.toDataURL("image/png");
   link.click();
