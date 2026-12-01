@@ -1,9 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Copy, Check, LogOut, ArrowRight, Loader2 } from "lucide-react";
+import {
+  Plus,
+  Copy,
+  Check,
+  LogOut,
+  ArrowRight,
+  Loader2,
+  RefreshCw,
+} from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { copyToClipboard, formatRelativeTime } from "@/lib/format";
 import type { ArtworkSummaryDTO, ProfileDTO } from "@/types/pixelaway";
 import { ArtworkThumbnail } from "@/components/gallery/ArtworkThumbnail";
 import { CreateArtworkModal } from "@/components/gallery/CreateArtworkModal";
@@ -13,17 +23,90 @@ interface ArtsHubClientProps {
   initialArtworks: ArtworkSummaryDTO[];
 }
 
+type HubFilter = "all" | "my_turn" | "waiting";
+
 export function ArtsHubClient({
   currentUser,
   initialArtworks,
 }: ArtsHubClientProps) {
   const router = useRouter();
-  const [artworks] = useState<ArtworkSummaryDTO[]>(initialArtworks);
+  const [artworks, setArtworks] =
+    useState<ArtworkSummaryDTO[]>(initialArtworks);
+  const [filter, setFilter] = useState<HubFilter>("all");
+  const [refreshing, setRefreshing] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [inviteInput, setInviteInput] = useState("");
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const refreshArtworks = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setRefreshing(true);
+    try {
+      const res = await fetch("/api/artworks", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (Array.isArray(json.artworks)) {
+        setArtworks(json.artworks);
+      }
+    } catch {
+      // Ignore transient refresh failures
+    } finally {
+      if (showSpinner) setRefreshing(false);
+    }
+  }, []);
+
+  // Keep turn badges and previews up-to-date when returning or via Realtime
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    const channel = supabase
+      .channel(`hub-artworks-${currentUser.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "artworks",
+        },
+        () => {
+          void refreshArtworks();
+        }
+      )
+      .subscribe();
+
+    function onFocus() {
+      void refreshArtworks();
+    }
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [currentUser.id, refreshArtworks]);
+
+  const counts = useMemo(() => {
+    let myTurn = 0;
+    let waiting = 0;
+    for (const art of artworks) {
+      if (art.current_turn_user_id === currentUser.id) {
+        myTurn++;
+      } else {
+        waiting++;
+      }
+    }
+    return { all: artworks.length, myTurn, waiting };
+  }, [artworks, currentUser.id]);
+
+  const visibleArtworks = useMemo(() => {
+    if (filter === "my_turn") {
+      return artworks.filter((a) => a.current_turn_user_id === currentUser.id);
+    }
+    if (filter === "waiting") {
+      return artworks.filter((a) => a.current_turn_user_id !== currentUser.id);
+    }
+    return artworks;
+  }, [artworks, filter, currentUser.id]);
 
   async function handleSignOut() {
     await fetch("/api/auth/signout", { method: "POST" });
@@ -64,215 +147,288 @@ export function ArtsHubClient({
 
   async function copyInviteLink(artworkId: string, inviteCode: string) {
     const url = `${window.location.origin}/invite/${inviteCode}`;
-    await navigator.clipboard.writeText(url);
+    const ok = await copyToClipboard(url);
+    if (!ok) {
+      setJoinError("Could not copy invite link automatically. Please open the canvas to copy it.");
+      return;
+    }
     setCopiedId(artworkId);
-    setTimeout(() => setCopiedId(null), 2000);
+    window.setTimeout(() => setCopiedId(null), 2000);
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-6xl px-6 py-8 sm:px-10">
-      <header className="mb-10 flex flex-wrap items-center justify-between gap-4 border-b border-[#E6DFD5] pb-6">
-        <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 grid-cols-2 gap-0.5 rounded-xl bg-white p-1.5 shadow-xs ring-1 ring-[#E6DFD5]">
-            <span className="rounded-[2px] bg-[#D97757]" />
-            <span className="rounded-[2px] bg-[#E9C46A]" />
-            <span className="rounded-[2px] bg-[#6B8F71]" />
-            <span className="rounded-[2px] bg-[#5E81AC]" />
+    <div className="bg-calm-wash min-h-screen">
+      <div className="animate-gentle-in mx-auto max-w-6xl px-6 py-8 sm:px-10">
+        <header className="mb-9 flex flex-wrap items-center justify-between gap-4 border-b border-[#E6DFD5]/80 pb-6">
+          <div className="flex items-center gap-3.5">
+            <div className="grid h-10 w-10 grid-cols-2 gap-0.5 rounded-xl border border-[#E6DFD5] bg-[#FFFDF9] p-1.5 shadow-xs">
+              <span className="rounded-[2px] bg-[#D97757]" />
+              <span className="rounded-[2px] bg-[#E9C46A]" />
+              <span className="rounded-[2px] bg-[#6B8F71]" />
+              <span className="rounded-[2px] bg-[#5E81AC]" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-[#2B2824]">
+                Pixel Away
+              </h1>
+              <p className="flex items-center gap-1.5 text-xs text-[#6E675F]">
+                <span>Signed in as</span>
+                <span
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ backgroundColor: currentUser.avatar_color }}
+                />
+                <span className="font-medium text-[#2B2824]">
+                  {currentUser.display_name}
+                </span>
+              </p>
+            </div>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="calm-transition flex items-center gap-2 rounded-xl bg-[#2B2824] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#3F3B36] active:scale-[0.99]"
+            >
+              <Plus className="h-4 w-4" />
+              New Canvas
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="calm-transition flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-[#FFFDF9]/85 px-3.5 py-2.5 text-sm text-[#6E675F] hover:border-[#C8BFB2] hover:text-[#2B2824]"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign out
+            </button>
+          </div>
+        </header>
+
+        <section className="paper-surface mb-8 flex flex-col justify-between gap-4 rounded-3xl p-5 sm:flex-row sm:items-center">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-[#2B2824]">
-              Pixel Away
-            </h1>
+            <h2 className="text-sm font-semibold text-[#2B2824]">
+              Join a partner&apos;s canvas
+            </h2>
             <p className="text-xs text-[#6E675F]">
-              Signed in as{" "}
-              <span className="font-medium text-[#2B2824]">
-                {currentUser.display_name}
-              </span>
+              Paste an invite link or code someone shared with you.
             </p>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-2 rounded-xl bg-[#2B2824] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#3F3B36]"
+          <form
+            onSubmit={handleJoinByCode}
+            className="flex w-full max-w-md items-center gap-2"
           >
-            <Plus className="h-4 w-4" />
-            New Canvas
-          </button>
+            <input
+              type="text"
+              value={inviteInput}
+              onChange={(e) => setInviteInput(e.target.value)}
+              placeholder="Invite code or link"
+              className="calm-transition flex-1 rounded-xl border border-[#E6DFD5] bg-[#FAF7F2]/85 px-3.5 py-2 text-sm text-[#2B2824] placeholder:text-[#A49B90] focus:border-[#D97757] focus:bg-[#FFFDF9] focus:outline-none focus:ring-3 focus:ring-[#D97757]/10"
+            />
+            <button
+              type="submit"
+              disabled={joining || !inviteInput.trim()}
+              className="calm-transition flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-[#FAF7F2] px-4 py-2 text-sm font-medium text-[#2B2824] hover:border-[#2B2824] disabled:opacity-50"
+            >
+              {joining ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  Join
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </button>
+          </form>
+        </section>
 
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-white px-3.5 py-2.5 text-sm text-[#6E675F] transition-colors hover:border-[#C8BFB2] hover:text-[#2B2824]"
-          >
-            <LogOut className="h-4 w-4" />
-            Sign out
-          </button>
-        </div>
-      </header>
+        {joinError && (
+          <div className="animate-gentle-in mb-6 rounded-2xl border border-[#C95D63]/30 bg-[#FDF3F3] px-4 py-3 text-sm text-[#9E3A40]">
+            {joinError}
+          </div>
+        )}
 
-      <section className="mb-8 flex flex-col justify-between gap-4 rounded-3xl border border-[#E6DFD5] bg-white p-5 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-sm font-semibold text-[#2B2824]">
-            Join a partner&apos;s canvas
-          </h2>
-          <p className="text-xs text-[#6E675F]">
-            Paste an invite link or code someone shared with you.
-          </p>
-        </div>
+        {artworks.length > 0 && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 rounded-2xl border border-[#E6DFD5]/90 bg-[#FFFDF9]/80 p-1">
+              {(
+                [
+                  { id: "all", label: `All (${counts.all})` },
+                  { id: "my_turn", label: `Your turn (${counts.myTurn})` },
+                  { id: "waiting", label: `Waiting (${counts.waiting})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={`calm-transition rounded-xl px-3 py-1.5 text-xs font-medium ${
+                    filter === tab.id
+                      ? "bg-[#2B2824] text-white shadow-xs"
+                      : "text-[#6E675F] hover:text-[#2B2824]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
-        <form
-          onSubmit={handleJoinByCode}
-          className="flex w-full max-w-md items-center gap-2"
-        >
-          <input
-            type="text"
-            value={inviteInput}
-            onChange={(e) => setInviteInput(e.target.value)}
-            placeholder="Invite code or link"
-            className="flex-1 rounded-xl border border-[#E6DFD5] bg-[#FAF7F2] px-3.5 py-2 text-sm text-[#2B2824] placeholder:text-[#A49B90] focus:border-[#D97757] focus:bg-white focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={joining || !inviteInput.trim()}
-            className="flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-[#FAF7F2] px-4 py-2 text-sm font-medium text-[#2B2824] transition-colors hover:border-[#2B2824] disabled:opacity-50"
-          >
-            {joining ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <>
-                Join
-                <ArrowRight className="h-4 w-4" />
-              </>
-            )}
-          </button>
-        </form>
-      </section>
+            <button
+              type="button"
+              onClick={() => void refreshArtworks(true)}
+              className="calm-transition inline-flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-[#FFFDF9]/80 px-3 py-1.5 text-xs font-medium text-[#6E675F] hover:text-[#2B2824]"
+              title="Refresh canvases"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </button>
+          </div>
+        )}
 
-      {joinError && (
-        <div className="mb-6 rounded-2xl border border-[#C95D63]/30 bg-[#FDF3F3] px-4 py-3 text-sm text-[#9E3A40]">
-          {joinError}
-        </div>
-      )}
+        {artworks.length === 0 ? (
+          <div className="paper-surface rounded-3xl border-dashed px-6 py-16 text-center">
+            <p className="text-base font-medium text-[#2B2824]">
+              No shared canvases yet
+            </p>
+            <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-[#6E675F]">
+              Create a fresh pixel sheet and send the invite link to someone you
+              want to paint with, or paste an invite code above.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="calm-transition mt-6 inline-flex items-center gap-2 rounded-xl bg-[#2B2824] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#3F3B36] active:scale-[0.99]"
+            >
+              <Plus className="h-4 w-4" />
+              Create First Canvas
+            </button>
+          </div>
+        ) : visibleArtworks.length === 0 ? (
+          <div className="paper-surface rounded-3xl px-6 py-12 text-center">
+            <p className="text-sm text-[#6E675F]">
+              No canvases in this view right now.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleArtworks.map((art) => {
+              const partner =
+                art.creator_id === currentUser.id ? art.partner : art.creator;
+              const isMyTurn = art.current_turn_user_id === currentUser.id;
+              const waitingForPartnerJoin = !art.partner_id;
+              const updatedLabel = formatRelativeTime(art.updated_at);
 
-      {artworks.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-[#D8CFC2] bg-white/70 px-6 py-16 text-center">
-          <p className="text-base font-medium text-[#2B2824]">
-            No shared canvases yet
-          </p>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-[#6E675F]">
-            Create a fresh pixel sheet and send the invite link to someone you
-            want to paint with, or paste an invite code above.
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#2B2824] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#3F3B36]"
-          >
-            <Plus className="h-4 w-4" />
-            Create First Canvas
-          </button>
-        </div>
-      ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {artworks.map((art) => {
-            const partner =
-              art.creator_id === currentUser.id ? art.partner : art.creator;
-            const isMyTurn = art.current_turn_user_id === currentUser.id;
-            const waitingForPartnerJoin = !art.partner_id;
+              let turnBadge = "Waiting for partner";
+              let badgeStyle =
+                "bg-[#F4EFE7] text-[#6E675F] border-[#E6DFD5]";
+              if (isMyTurn) {
+                turnBadge = "Your turn";
+                badgeStyle =
+                  "bg-[#EFF5F0] text-[#3B5E44] border-[#C5DBC9]";
+              } else if (art.partner_id && art.current_turn_user_id) {
+                turnBadge = `${partner?.display_name ?? "Partner"}'s turn`;
+                badgeStyle =
+                  "bg-[#FAF3EB] text-[#8F5538] border-[#EBD6C3]";
+              }
 
-            let turnBadge = "Waiting for partner";
-            let badgeStyle =
-              "bg-[#F4EFE7] text-[#6E675F] border-[#E6DFD5]";
-            if (isMyTurn) {
-              turnBadge = "Your turn";
-              badgeStyle =
-                "bg-[#EFF5F0] text-[#3B5E44] border-[#C5DBC9]";
-            } else if (art.partner_id && art.current_turn_user_id) {
-              turnBadge = `${partner?.display_name ?? "Partner"}'s turn`;
-              badgeStyle =
-                "bg-[#FAF3EB] text-[#8F5538] border-[#EBD6C3]";
-            }
-
-            return (
-              <div
-                key={art.id}
-                className="group flex flex-col justify-between rounded-3xl border border-[#E6DFD5] bg-white p-4 transition-shadow hover:shadow-md"
-              >
-                <Link href={`/arts/${art.id}`} className="block">
-                  <div className="mb-4 aspect-square w-full overflow-hidden rounded-2xl bg-[#FAF7F2] p-2">
-                    <ArtworkThumbnail
-                      bgColor={art.bg_color}
-                      minX={art.min_x}
-                      maxX={art.max_x}
-                      minY={art.min_y}
-                      maxY={art.max_y}
-                      pixels={art.preview_pixels}
-                    />
-                  </div>
-
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-base font-semibold text-[#2B2824] group-hover:text-[#D97757]">
-                        {art.title}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-[#6E675F]">
-                        {partner
-                          ? `With ${partner.display_name}`
-                          : "Invite open for partner"}
-                      </p>
+              return (
+                <div
+                  key={art.id}
+                  className="paper-surface calm-transition group flex flex-col justify-between rounded-3xl p-4 hover:-translate-y-0.5 hover:shadow-[var(--shadow-float)]"
+                >
+                  <Link href={`/arts/${art.id}`} className="block">
+                    <div className="mb-4 aspect-square w-full overflow-hidden rounded-2xl bg-[#FAF7F2] p-2">
+                      <ArtworkThumbnail
+                        bgColor={art.bg_color}
+                        minX={art.min_x}
+                        maxX={art.max_x}
+                        minY={art.min_y}
+                        maxY={art.max_y}
+                        pixels={art.preview_pixels}
+                      />
                     </div>
-                    <span
-                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium ${badgeStyle}`}
-                    >
-                      {turnBadge}
+
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="calm-transition truncate text-base font-semibold text-[#2B2824] group-hover:text-[#D97757]">
+                          {art.title}
+                        </h3>
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-[#6E675F]">
+                          {partner ? (
+                            <>
+                              <span
+                                className="inline-block h-2 w-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: partner.avatar_color }}
+                              />
+                              <span className="truncate">
+                                With {partner.display_name}
+                              </span>
+                            </>
+                          ) : (
+                            <span>Invite open for partner</span>
+                          )}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${badgeStyle}`}
+                      >
+                        {isMyTurn && (
+                          <span className="animate-breathe h-1.5 w-1.5 rounded-full bg-[#5B7B65]" />
+                        )}
+                        {turnBadge}
+                      </span>
+                    </div>
+                  </Link>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-[#EFE8DD] pt-3 text-xs text-[#8C847A]">
+                    <span className="font-mono">
+                      {art.pixels_per_turn} px/turn
+                      {art.turn_number > 0 ? ` · T${art.turn_number}` : ""}
                     </span>
+
+                    {waitingForPartnerJoin && art.invite_code ? (
+                      <button
+                        type="button"
+                        onClick={() => copyInviteLink(art.id, art.invite_code!)}
+                        className="calm-transition flex items-center gap-1 rounded-lg bg-[#FAF7F2] px-2.5 py-1 font-medium text-[#2B2824] hover:bg-[#EFE8DD]"
+                      >
+                        {copiedId === art.id ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-[#5B7B65]" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            Copy invite
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <span>
+                        {art.pixel_count} px
+                        {updatedLabel ? ` · ${updatedLabel}` : ""}
+                      </span>
+                    )}
                   </div>
-                </Link>
-
-                <div className="mt-4 flex items-center justify-between border-t border-[#F2ECE3] pt-3 text-xs text-[#8C847A]">
-                  <span className="font-mono">
-                    {art.pixels_per_turn} px/turn
-                  </span>
-
-                  {waitingForPartnerJoin && art.invite_code ? (
-                    <button
-                      type="button"
-                      onClick={() => copyInviteLink(art.id, art.invite_code!)}
-                      className="flex items-center gap-1 rounded-lg bg-[#FAF7F2] px-2.5 py-1 font-medium text-[#2B2824] hover:bg-[#EFE8DD]"
-                    >
-                      {copiedId === art.id ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-[#5B7B65]" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          Copy invite
-                        </>
-                      )}
-                    </button>
-                  ) : (
-                    <span>{art.pixel_count} pixels</span>
-                  )}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
 
-      <CreateArtworkModal
-        open={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onCreated={(artworkId) => {
-          setShowCreateModal(false);
-          router.push(`/arts/${artworkId}`);
-        }}
-      />
+        <CreateArtworkModal
+          open={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+          onCreated={(artworkId) => {
+            setShowCreateModal(false);
+            router.push(`/arts/${artworkId}`);
+          }}
+        />
+      </div>
     </div>
   );
 }

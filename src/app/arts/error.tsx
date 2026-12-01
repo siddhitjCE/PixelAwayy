@@ -10,8 +10,8 @@ export default function ArtsError({
   reset: () => void;
 }) {
   return (
-    <main className="flex min-h-screen items-center justify-center px-6 py-12">
-      <div className="w-full max-w-md rounded-3xl border border-[#E6DFD5] bg-white p-8 shadow-sm">
+    <main className="bg-calm-wash flex min-h-screen items-center justify-center px-6 py-12">
+      <div className="paper-surface animate-gentle-in w-full max-w-md rounded-3xl p-8">
         <h1 className="text-lg font-semibold text-[#2B2824]">
           Something went wrong loading your studio
         </h1>
@@ -22,13 +22,13 @@ export default function ArtsError({
           <button
             type="button"
             onClick={reset}
-            className="rounded-xl bg-[#2B2824] px-4 py-2 text-xs font-medium text-white hover:bg-[#3F3B36]"
+            className="calm-transition rounded-xl bg-[#2B2824] px-4 py-2 text-xs font-medium text-white hover:bg-[#3F3B36]"
           >
             Try again
           </button>
           <Link
             href="/"
-            className="rounded-xl border border-[#E6DFD5] px-4 py-2 text-xs font-medium text-[#2B2824] hover:bg-[#FAF7F2]"
+            className="calm-transition rounded-xl border border-[#E6DFD5] px-4 py-2 text-xs font-medium text-[#2B2824] hover:bg-[#FAF7F2]"
           >
             Back home
           </Link>

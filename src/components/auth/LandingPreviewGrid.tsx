@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { STUDIO_PALETTE } from "@/lib/palette";
+import { getSoundEnabled, playPixelChime, playUndoChime } from "@/lib/calmAudio";
 
 const SEED_PATTERN: Record<string, string> = {
   "4,3": "#6B8F71",
@@ -42,40 +43,69 @@ const QUICK_SWATCHES = [
 export function LandingPreviewGrid() {
   const [cells, setCells] = useState<Record<string, string>>(SEED_PATTERN);
   const [activeColor, setActiveColor] = useState<string>(QUICK_SWATCHES[0]);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [recentKey, setRecentKey] = useState<string | null>(null);
 
   function handleCellClick(x: number, y: number) {
     const key = `${x},${y}`;
+    const isRemoving = cells[key] === activeColor;
+    const soundOn = getSoundEnabled();
+
+    if (isRemoving) {
+      playUndoChime(soundOn);
+    } else {
+      playPixelChime(x, y, soundOn);
+    }
+
     setCells((prev) => ({
       ...prev,
-      [key]: prev[key] === activeColor ? "#FFFDF9" : activeColor,
+      [key]: isRemoving ? "#FFFDF9" : activeColor,
     }));
+    setRecentKey(key);
+    window.setTimeout(() => {
+      setRecentKey((curr) => (curr === key ? null : curr));
+    }, 450);
   }
 
   return (
-    <div className="rounded-3xl border border-[#E6DFD5] bg-white p-5 shadow-sm">
-      <div className="mb-3 flex items-center justify-between text-xs text-[#6E675F]">
+    <div className="paper-surface rounded-3xl p-5">
+      <div className="mb-3.5 flex items-center justify-between text-xs text-[#6E675F]">
         <span className="font-medium text-[#2B2824]">Shared Canvas Preview</span>
         <span>Tap any square</span>
       </div>
 
       <div
-        className="grid gap-[2px] rounded-2xl border border-[#E6DFD5] bg-[#EFE9DF] p-2"
+        className="grid gap-[2px] rounded-2xl border border-[#E6DFD5]/90 bg-[#EFE9DF]/85 p-2"
         style={{ gridTemplateColumns: "repeat(11, minmax(0, 1fr))" }}
+        onMouseLeave={() => setHoveredKey(null)}
       >
         {Array.from({ length: 11 * 11 }).map((_, idx) => {
           const x = idx % 11;
           const y = Math.floor(idx / 11);
           const key = `${x},${y}`;
           const color = cells[key] ?? "#FFFDF9";
+          const isHovered = hoveredKey === key;
+          const isRecent = recentKey === key;
+
           return (
             <button
               key={key}
               type="button"
               onClick={() => handleCellClick(x, y)}
+              onMouseEnter={() => setHoveredKey(key)}
               aria-label={`Preview pixel ${x},${y}`}
-              className="aspect-square w-full rounded-[3px] transition-transform duration-100 hover:scale-95 focus:outline-none"
+              className={`relative aspect-square w-full rounded-[3px] transition-all duration-300 ease-out focus:outline-none ${
+                isRecent ? "scale-95 ring-2 ring-[#2B2824]/25" : "hover:scale-95"
+              }`}
               style={{ backgroundColor: color }}
-            />
+            >
+              {isHovered && color !== activeColor && (
+                <span
+                  className="pointer-events-none absolute inset-0 rounded-[3px] opacity-40 transition-opacity duration-200"
+                  style={{ backgroundColor: activeColor }}
+                />
+              )}
+            </button>
           );
         })}
       </div>
@@ -88,7 +118,7 @@ export function LandingPreviewGrid() {
               type="button"
               onClick={() => setActiveColor(swatch)}
               aria-label={`Select color ${swatch}`}
-              className={`h-6 w-6 rounded-full border transition-transform ${
+              className={`calm-transition h-6 w-6 rounded-full border ${
                 activeColor === swatch
                   ? "scale-110 border-[#2B2824] ring-2 ring-[#2B2824]/15"
                   : "border-[#E6DFD5] hover:scale-105"

@@ -2,6 +2,8 @@
 
 A quiet, turn-by-turn shared pixel art studio for two, built with Next.js (App Router), Tailwind CSS, and Supabase (Auth, Postgres, Realtime) for deployment on Vercel.
 
+**Live site:** https://pixel-awayy.vercel.app/
+
 ## Architecture Overview
 
 * **Database (`supabase/migrations/`)**: Postgres schema (`profiles`, `artworks`, sparse `pixels`, `pixel_history`), Row-Level Security policies, Realtime publication, and atomic `SECURITY DEFINER` RPCs (`create_artwork`, `claim_artwork_invite`, `commit_turn`, `expand_artwork_bounds`, `update_pixels_per_turn`).
@@ -17,7 +19,7 @@ A quiet, turn-by-turn shared pixel art studio for two, built with Next.js (App R
 1. Create a project at [supabase.com](https://supabase.com).
 2. In **SQL Editor**, paste and run `supabase/migrations/0001_init.sql`.
 3. In **Authentication -> Providers -> Email**, verify Email is enabled (you can optionally toggle off **Confirm email** while testing).
-4. In **Authentication -> URL Configuration**, add your Vercel URL (`https://your-app.vercel.app`) as **Site URL**, and `https://your-app.vercel.app/**` + `http://localhost:3000/**` under **Redirect URLs**.
+4. In **Authentication -> URL Configuration**, add your Vercel URL (`https://pixel-awayy.vercel.app`) as **Site URL**, and `https://pixel-awayy.vercel.app/**` + `http://localhost:3000/**` under **Redirect URLs**.
 5. Copy `Project URL` and `anon public` key from **Project Settings -> API** into:
    * Local dev: `.env.local` (see `.env.example`)
    * Vercel: **Project Settings -> Environment Variables** (`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
