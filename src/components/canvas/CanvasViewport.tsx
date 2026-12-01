@@ -7,8 +7,9 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
-import { Compass, Grid3X3, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import { Compass, Grid3X3, Map as MapIcon, Maximize2, Minimize2, ZoomIn, ZoomOut } from "lucide-react";
 import { pixelKey } from "@/hooks/useArtworkStudio";
 import {
   computeBounds,
@@ -19,6 +20,11 @@ import {
   type ToolMode,
 } from "@/components/canvas/studioUtils";
 import type { PixelDTO, ProfileDTO, StagedPixel } from "@/types/pixelaway";
+
+export interface FocusRequest {
+  points: Array<{ x: number; y: number }>;
+  id: number;
+}
 
 interface CanvasViewportProps {
   bgColor: string;
@@ -40,8 +46,10 @@ interface CanvasViewportProps {
   partner: ProfileDTO | null;
   latestPartnerTurn: RecentTurnInfo | null;
   highlightLastTurn: boolean;
+  focusRequest: FocusRequest | null;
   errorMsg: string | null;
   onCellAction: (x: number, y: number, addOnly?: boolean) => void;
+  overlay?: ReactNode;
 }
 
 export function CanvasViewport({
@@ -64,19 +72,27 @@ export function CanvasViewport({
   partner,
   latestPartnerTurn,
   highlightLastTurn,
+  focusRequest,
   errorMsg,
   onCellAction,
+  overlay,
 }: CanvasViewportProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const minimapCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [viewportSize, setViewportSize] = useState({ width: 800, height: 600 });
+  const viewportSizeRef = useRef(viewportSize);
+  viewportSizeRef.current = viewportSize;
   const [camera, setCamera] = useState<CameraState>({ x: 0, y: 0, zoom: 20 });
   const cameraRef = useRef<CameraState>(camera);
   cameraRef.current = camera;
 
   const hasFittedOnce = useRef(false);
   const glideRafRef = useRef<number | null>(null);
+
+  const [showMinimap, setShowMinimap] = useState(true);
+  const minimapDraggingRef = useRef(false);
 
   const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(
     null
@@ -183,6 +199,26 @@ export function CanvasViewport({
     },
     [viewportSize, pixels, stagedPixels, cancelGlide, glideToCamera]
   );
+
+  // Glide to requested points (e.g. when clicking a turn in TurnActivityPanel)
+  useEffect(() => {
+    if (!focusRequest || focusRequest.points.length === 0) return;
+    const size = viewportSizeRef.current;
+    const target = computeFitCamera(size, focusRequest.points);
+    const bounds = computeBounds(focusRequest.points);
+    if (!bounds) {
+      glideToCamera(target);
+      return;
+    }
+    const finalZoom = Math.min(24, Math.max(10, target.zoom));
+    const centerX = (bounds.minX + bounds.maxX + 1) / 2;
+    const centerY = (bounds.minY + bounds.maxY + 1) / 2;
+    glideToCamera({
+      zoom: finalZoom,
+      x: size.width / 2 - centerX * finalZoom,
+      y: size.height / 2 - centerY * finalZoom,
+    });
+  }, [focusRequest, glideToCamera]);
 
   // Observe container size
   useEffect(() => {
@@ -313,7 +349,12 @@ export function CanvasViewport({
   );
 
   // Check whether any painted pixels are currently visible in viewport
+  const allPointsBounds = useMemo(
+    () => computeBounds([...pixels, ...stagedPixels]),
+    [pixels, stagedPixels]
+  );
   const artworkBounds = useMemo(() => computeBounds(pixels), [pixels]);
+
   const artworkOffscreen = useMemo(() => {
     if (!artworkBounds || pixels.length === 0 || replayOpen) return false;
     const visMinX = Math.floor(-camera.x / camera.zoom) - 1;
@@ -541,6 +582,101 @@ export function CanvasViewport({
     latestPartnerTurn,
     rippleTick,
   ]);
+
+  // Draw lightweight minimap when painted pixels exist
+  const minimapTransform = useMemo(() => {
+    if (!allPointsBounds) return null;
+    const size = 104;
+    const pad = 6;
+    const spanX = Math.max(12, allPointsBounds.maxX - allPointsBounds.minX + 1 + pad * 2);
+    const spanY = Math.max(12, allPointsBounds.maxY - allPointsBounds.minY + 1 + pad * 2);
+    const scale = Math.min(size / spanX, size / spanY);
+    const originX =
+      (allPointsBounds.minX + allPointsBounds.maxX + 1) / 2 - size / (2 * scale);
+    const originY =
+      (allPointsBounds.minY + allPointsBounds.maxY + 1) / 2 - size / (2 * scale);
+    return { size, scale, originX, originY };
+  }, [allPointsBounds]);
+
+  useEffect(() => {
+    const mini = minimapCanvasRef.current;
+    if (!mini || !minimapTransform || !showMinimap || replayOpen) return;
+    const ctx = mini.getContext("2d");
+    if (!ctx) return;
+
+    const { size, scale, originX, originY } = minimapTransform;
+    const dpr = window.devicePixelRatio || 1;
+    mini.width = size * dpr;
+    mini.height = size * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, size, size);
+
+    for (const px of pixels) {
+      ctx.fillStyle = px.color;
+      ctx.fillRect(
+        (px.x - originX) * scale,
+        (px.y - originY) * scale,
+        Math.max(1.5, scale),
+        Math.max(1.5, scale)
+      );
+    }
+
+    for (const sp of stagedPixels) {
+      ctx.fillStyle = sp.color;
+      ctx.fillRect(
+        (sp.x - originX) * scale,
+        (sp.y - originY) * scale,
+        Math.max(2, scale),
+        Math.max(2, scale)
+      );
+    }
+
+    // Current viewport indicator rectangle
+    const visMinX = -camera.x / camera.zoom;
+    const visMinY = -camera.y / camera.zoom;
+    const visW = viewportSize.width / camera.zoom;
+    const visH = viewportSize.height / camera.zoom;
+
+    ctx.strokeStyle = darkPaper
+      ? "rgba(255, 255, 255, 0.72)"
+      : "rgba(43, 40, 36, 0.65)";
+    ctx.lineWidth = 1.25;
+    ctx.strokeRect(
+      (visMinX - originX) * scale,
+      (visMinY - originY) * scale,
+      visW * scale,
+      visH * scale
+    );
+  }, [
+    minimapTransform,
+    showMinimap,
+    replayOpen,
+    bgColor,
+    darkPaper,
+    pixels,
+    stagedPixels,
+    camera,
+    viewportSize,
+  ]);
+
+  function panToMinimapPoint(clientX: number, clientY: number) {
+    const mini = minimapCanvasRef.current;
+    if (!mini || !minimapTransform) return;
+    const rect = mini.getBoundingClientRect();
+    const lx = clientX - rect.left;
+    const ly = clientY - rect.top;
+    const worldX = minimapTransform.originX + lx / minimapTransform.scale;
+    const worldY = minimapTransform.originY + ly / minimapTransform.scale;
+
+    cancelGlide();
+    setCamera((prev) => ({
+      ...prev,
+      x: viewportSize.width / 2 - worldX * prev.zoom,
+      y: viewportSize.height / 2 - worldY * prev.zoom,
+    }));
+  }
 
   function clientToCell(clientX: number, clientY: number) {
     const canvas = canvasRef.current;
@@ -808,6 +944,64 @@ export function CanvasViewport({
         )}
       </div>
 
+      {/* Lightweight Minimap */}
+      {minimapTransform && !replayOpen && (
+        <div className="absolute bottom-4 right-4 z-10 hidden sm:block">
+          {showMinimap ? (
+            <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] p-1.5 shadow-[var(--shadow-soft)] backdrop-blur-md">
+              <div className="mb-1 flex items-center justify-between px-1">
+                <span className="text-[10px] font-medium text-[var(--ink-muted)]">
+                  Map
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowMinimap(false)}
+                  className="rounded p-0.5 text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  title="Hide minimap"
+                  aria-label="Hide minimap"
+                >
+                  <Minimize2 className="h-3 w-3" />
+                </button>
+              </div>
+              <canvas
+                ref={minimapCanvasRef}
+                onPointerDown={(e) => {
+                  minimapDraggingRef.current = true;
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Ignore
+                  }
+                  panToMinimapPoint(e.clientX, e.clientY);
+                }}
+                onPointerMove={(e) => {
+                  if (minimapDraggingRef.current) {
+                    panToMinimapPoint(e.clientX, e.clientY);
+                  }
+                }}
+                onPointerUp={() => {
+                  minimapDraggingRef.current = false;
+                }}
+                onPointerCancel={() => {
+                  minimapDraggingRef.current = false;
+                }}
+                className="block h-[104px] w-[104px] cursor-pointer touch-none rounded-xl border border-[var(--border-soft)]"
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowMinimap(true)}
+              className="calm-transition flex items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] shadow-[var(--shadow-soft)] backdrop-blur-md hover:text-[var(--ink-primary)]"
+              title="Show minimap"
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              Map
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Offscreen Artwork Nudge */}
       {artworkOffscreen && (
         <button
@@ -816,7 +1010,7 @@ export function CanvasViewport({
           className="animate-gentle-in calm-transition absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-1.5 text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-soft)] backdrop-blur-md hover:bg-[var(--bg-paper)]"
         >
           <Compass className="h-3.5 w-3.5 text-[var(--accent-warm)]" />
-          Center artwork
+          Return to drawing
         </button>
       )}
 
@@ -833,6 +1027,8 @@ export function CanvasViewport({
           {errorMsg}
         </div>
       )}
+
+      {overlay}
     </div>
   );
 }

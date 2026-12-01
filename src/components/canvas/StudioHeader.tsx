@@ -1,20 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   Check,
   Copy,
   Download,
-  Loader2,
+  History,
   Play,
-  SlidersHorizontal,
   Sparkles,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
+import { TurnSettingsPopover } from "@/components/canvas/TurnSettingsPopover";
 import type { ArtworkDetailDTO, ProfileDTO } from "@/types/pixelaway";
 import type { RecentTurnInfo } from "@/components/canvas/studioUtils";
 
@@ -30,6 +29,8 @@ interface StudioHeaderProps {
   latestPartnerTurn: RecentTurnInfo | null;
   highlightLastTurn: boolean;
   onToggleHighlightLastTurn: () => void;
+  activityOpen: boolean;
+  onToggleActivity: () => void;
   turnLimitDraft: number;
   onChangeTurnLimitDraft: (val: number) => void;
   showTurnSettings: boolean;
@@ -54,6 +55,8 @@ export function StudioHeader({
   latestPartnerTurn,
   highlightLastTurn,
   onToggleHighlightLastTurn,
+  activityOpen,
+  onToggleActivity,
   turnLimitDraft,
   onChangeTurnLimitDraft,
   showTurnSettings,
@@ -65,35 +68,6 @@ export function StudioHeader({
   onToggleReplay,
   onExportPng,
 }: StudioHeaderProps) {
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-
-  // Close turn settings popover on outside click or Escape
-  useEffect(() => {
-    if (!showTurnSettings) return;
-
-    function onPointerDown(e: PointerEvent) {
-      if (
-        popoverRef.current &&
-        !popoverRef.current.contains(e.target as Node)
-      ) {
-        onCloseTurnSettings();
-      }
-    }
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        onCloseTurnSettings();
-      }
-    }
-
-    window.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [showTurnSettings, onCloseTurnSettings]);
-
   let turnLabel = "Waiting for partner to join";
   let turnPillClass =
     "bg-[var(--badge-neutral-bg)] text-[var(--badge-neutral-ink)] border-[var(--badge-neutral-border)]";
@@ -214,53 +188,32 @@ export function StudioHeader({
           )}
         </button>
 
-        {/* Turn size control (editable mid-drawing) */}
-        <div className="relative" ref={popoverRef}>
-          <button
-            type="button"
-            onClick={onToggleTurnSettings}
-            className="calm-transition flex items-center gap-1.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-            <span className="font-mono">{artwork.pixels_per_turn}</span> px/turn
-          </button>
+        <button
+          type="button"
+          onClick={onToggleActivity}
+          disabled={artwork.turn_number === 0}
+          aria-expanded={activityOpen}
+          className={`calm-transition flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium disabled:opacity-40 ${
+            activityOpen
+              ? "border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]"
+              : "border-[var(--border-soft)] bg-[var(--bg-paper)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+          }`}
+          title="Turn activity"
+        >
+          <History className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Turns</span>
+        </button>
 
-          {showTurnSettings && (
-            <div className="animate-gentle-in absolute right-0 mt-2 w-64 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-4 shadow-[var(--shadow-float)]">
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                Pixels per turn
-              </p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
-                Change how many pixels can be edited in a single turn.
-              </p>
-              <div className="mt-3 flex items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={turnLimitDraft}
-                  onChange={(e) =>
-                    onChangeTurnLimitDraft(
-                      Math.min(100, Math.max(1, Number(e.target.value) || 1))
-                    )
-                  }
-                  className="w-20 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-input)] px-2.5 py-1.5 font-mono text-xs text-[var(--ink-primary)] focus:border-[var(--accent-warm)] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={savingTurnLimit}
-                  onClick={onSaveTurnLimit}
-                  className="calm-transition flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--btn-primary-bg)] px-3 py-1.5 text-xs font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)] disabled:opacity-60"
-                >
-                  {savingTurnLimit && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
-                  Update
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+        <TurnSettingsPopover
+          pixelsPerTurn={artwork.pixels_per_turn}
+          turnLimitDraft={turnLimitDraft}
+          onChangeTurnLimitDraft={onChangeTurnLimitDraft}
+          open={showTurnSettings}
+          onToggle={onToggleTurnSettings}
+          onClose={onCloseTurnSettings}
+          saving={savingTurnLimit}
+          onSave={onSaveTurnLimit}
+        />
 
         <button
           type="button"

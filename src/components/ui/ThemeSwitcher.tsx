@@ -1,59 +1,53 @@
 "use client";
 
+import { useState } from "react";
+import { ChevronDown, Palette } from "lucide-react";
 import { useTheme } from "@/components/ui/ThemeProvider";
-import { THEMES, type ThemeId } from "@/lib/theme";
-import { getSoundEnabled, playPickChime } from "@/lib/calmAudio";
+import { getThemeDefinition } from "@/lib/theme";
+import { ThemeManagerModal } from "@/components/ui/ThemeManagerModal";
 
 interface ThemeSwitcherProps {
   compact?: boolean;
 }
 
 export function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
-  const { theme, setTheme } = useTheme();
-
-  function handleSelect(id: ThemeId) {
-    if (id === theme) return;
-    setTheme(id);
-    if (getSoundEnabled()) {
-      playPickChime(true);
-    }
-  }
+  const { theme } = useTheme();
+  const [open, setOpen] = useState(false);
+  const current = getThemeDefinition(theme);
 
   return (
-    <div
-      role="group"
-      aria-label="Theme"
-      className="inline-flex items-center gap-1 rounded-full border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] p-1 shadow-[var(--shadow-xs)] backdrop-blur-md"
-    >
-      {THEMES.map((option) => {
-        const active = theme === option.id;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            onClick={() => handleSelect(option.id)}
-            aria-pressed={active}
-            title={option.label}
-            className={`calm-transition flex items-center gap-1.5 rounded-full text-xs font-medium ${
-              compact ? "px-2 py-1" : "px-2.5 py-1"
-            } ${
-              active
-                ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs ring-1 ring-[var(--border-soft)]"
-                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-            }`}
-          >
-            <span
-              className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10"
-              style={{
-                background: `linear-gradient(135deg, ${option.orbTop} 48%, ${option.orbBottom} 100%)`,
-              }}
-            />
-            {!compact && (
-              <span className="hidden sm:inline">{option.label}</span>
-            )}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={`Theme: ${current.name}`}
+        className={`calm-transition inline-flex items-center gap-2 rounded-full border border-[var(--border-soft)] bg-[var(--bg-paper-glass)] text-xs font-medium text-[var(--ink-primary)] shadow-[var(--shadow-xs)] backdrop-blur-md hover:border-[var(--border-strong)] hover:bg-[var(--bg-paper)] ${
+          compact ? "px-2.5 py-1.5" : "px-3 py-1.5"
+        }`}
+      >
+        <span
+          className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/10"
+          style={{
+            background: `linear-gradient(135deg, ${current.preview.orbTop} 45%, ${current.preview.orbBottom} 100%)`,
+          }}
+        />
+        {compact ? (
+          <Palette className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
+        ) : (
+          <>
+            <span>Themes</span>
+            <span className="hidden text-[var(--ink-muted)] sm:inline">·</span>
+            <span className="hidden text-[var(--ink-secondary)] sm:inline">
+              {current.name}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+          </>
+        )}
+      </button>
+
+      <ThemeManagerModal open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }

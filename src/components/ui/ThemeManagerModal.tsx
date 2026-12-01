@@ -1,0 +1,222 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { Check, Palette, Plus, Sparkles, X } from "lucide-react";
+import { ModalShell } from "@/components/ui/ModalShell";
+import { useTheme } from "@/components/ui/ThemeProvider";
+import {
+  THEME_COLLECTIONS,
+  THEMES,
+  type ThemeCollection,
+  type ThemeId,
+} from "@/lib/theme";
+import { getSoundEnabled, playPickChime } from "@/lib/calmAudio";
+
+interface ThemeManagerModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export function ThemeManagerModal({ open, onClose }: ThemeManagerModalProps) {
+  const { theme, setTheme } = useTheme();
+  const [collection, setCollection] = useState<"All" | ThemeCollection>("All");
+
+  const visibleThemes = useMemo(() => {
+    if (collection === "All") return THEMES;
+    return THEMES.filter((item) => item.collection === collection);
+  }, [collection]);
+
+  function handleEquip(id: ThemeId) {
+    if (id !== theme) {
+      setTheme(id);
+      if (getSoundEnabled()) {
+        playPickChime(true);
+      }
+    }
+  }
+
+  return (
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      maxWidthClassName="max-w-2xl"
+    >
+      <div className="mb-5 flex items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-2.5 text-[var(--accent-warm)]">
+            <Palette className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--ink-primary)]">
+              Studio Themes
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+              Choose the atmosphere around your workspace. Your artwork paper
+              stays true for both players.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="calm-transition rounded-xl p-2 text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+          aria-label="Close themes"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Collection Tabs */}
+      <div className="mb-5 flex flex-wrap items-center gap-1.5">
+        {THEME_COLLECTIONS.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setCollection(tab)}
+            className={`calm-transition rounded-full border px-3 py-1 text-xs font-medium ${
+              collection === tab
+                ? "border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]"
+                : "border-[var(--border-soft)] bg-[var(--bg-input)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      {/* Theme Cosmetic Cards */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {visibleThemes.map((item) => {
+          const equipped = theme === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleEquip(item.id)}
+              aria-pressed={equipped}
+              className={`calm-transition group flex flex-col overflow-hidden rounded-2xl border text-left ${
+                equipped
+                  ? "border-[var(--accent-warm)] ring-2 ring-[var(--accent-focus-ring)]"
+                  : "border-[var(--border-soft)] hover:border-[var(--border-strong)]"
+              } bg-[var(--bg-surface)]`}
+            >
+              {/* Miniature Cosmetic Scene Preview */}
+              <div
+                className="relative flex h-24 w-full items-center justify-between gap-3 p-3.5"
+                style={{ backgroundColor: item.preview.canvas }}
+              >
+                <div
+                  className="flex h-full flex-1 flex-col justify-between rounded-xl border p-2.5 shadow-xs"
+                  style={{
+                    backgroundColor: item.preview.paper,
+                    borderColor: `${item.preview.ink}1F`,
+                  }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className="h-2 w-12 rounded-full opacity-80"
+                      style={{ backgroundColor: item.preview.ink }}
+                    />
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: item.preview.sage }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="h-3.5 w-3.5 rounded-[4px]"
+                      style={{ backgroundColor: item.preview.accent }}
+                    />
+                    <span
+                      className="h-3.5 w-3.5 rounded-[4px]"
+                      style={{ backgroundColor: item.preview.sage }}
+                    />
+                    <span
+                      className="h-3.5 w-3.5 rounded-[4px]"
+                      style={{ backgroundColor: item.preview.subtle }}
+                    />
+                  </div>
+                </div>
+
+                {equipped && (
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold shadow-xs"
+                    style={{
+                      backgroundColor: item.preview.ink,
+                      color: item.preview.paper,
+                    }}
+                  >
+                    <Check className="h-3 w-3" />
+                    Active
+                  </span>
+                )}
+              </div>
+
+              {/* Theme Metadata */}
+              <div className="flex flex-1 flex-col justify-between p-3.5">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[var(--ink-primary)]">
+                      {item.name}
+                    </span>
+                    <span className="rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)]">
+                      {item.collection}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                    {item.tagline}
+                  </p>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5 text-[11px] text-[var(--ink-muted)]">
+                  <span>{item.creator}</span>
+                  <div className="flex items-center gap-1">
+                    {[
+                      item.preview.canvas,
+                      item.preview.paper,
+                      item.preview.accent,
+                      item.preview.sage,
+                    ].map((swatch, idx) => (
+                      <span
+                        key={`${item.id}-sw-${idx}`}
+                        className="h-2.5 w-2.5 rounded-full border border-black/10"
+                        style={{ backgroundColor: swatch }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+
+        {/* Create Your Own Theme -> Coming Soon Page */}
+        <Link
+          href="/themes/custom"
+          onClick={onClose}
+          className="calm-transition group flex flex-col justify-between rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-input)] p-4 hover:border-[var(--accent-warm)] hover:bg-[var(--bg-subtle)]"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-2.5 text-[var(--ink-secondary)] group-hover:text-[var(--accent-warm)]">
+              <Plus className="h-5 w-5" />
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--badge-active-border)] bg-[var(--badge-active-bg)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--badge-active-ink)]">
+              <Sparkles className="h-2.5 w-2.5" />
+              Coming soon
+            </span>
+          </div>
+
+          <div className="mt-6">
+            <p className="text-sm font-semibold text-[var(--ink-primary)]">
+              Create Your Own Theme
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Design and equip custom sky washes, paper tones, and palettes.
+            </p>
+          </div>
+        </Link>
+      </div>
+    </ModalShell>
+  );
+}

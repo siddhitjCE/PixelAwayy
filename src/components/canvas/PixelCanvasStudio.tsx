@@ -14,11 +14,14 @@ import { copyToClipboard } from "@/lib/format";
 import { pixelKey, useArtworkStudio } from "@/hooks/useArtworkStudio";
 import { OverwriteConfirmModal } from "@/components/canvas/OverwriteConfirmModal";
 import { StudioHeader } from "@/components/canvas/StudioHeader";
-import { CanvasViewport } from "@/components/canvas/CanvasViewport";
 import {
-  REPLAY_SPEEDS,
-  StudioBottomDock,
-} from "@/components/canvas/StudioBottomDock";
+  CanvasViewport,
+  type FocusRequest,
+} from "@/components/canvas/CanvasViewport";
+import { ToolButtons, ToolDock } from "@/components/canvas/ToolDock";
+import { ColorPalette } from "@/components/canvas/ColorPalette";
+import { REPLAY_SPEEDS, ReplayBar } from "@/components/canvas/ReplayBar";
+import { TurnActivityPanel } from "@/components/canvas/TurnActivityPanel";
 import {
   exportArtworkPng,
   getLatestPartnerTurn,
@@ -59,6 +62,8 @@ export function PixelCanvasStudio({
 
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [highlightLastTurn, setHighlightLastTurn] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [conflicts, setConflicts] = useState<OverwriteConflict[]>([]);
@@ -113,15 +118,43 @@ export function PixelCanvasStudio({
     }
   }, [isMyTurn]);
 
+  const submitTurn = useCallback(
+    async (confirmOverwrite: boolean) => {
+      if (stagedPixels.length === 0 || submitting) return;
+      setSubmitting(true);
+      setErrorMsg(null);
+
+      try {
+        const result = await commitTurn(stagedPixels, confirmOverwrite);
+        if (result.status === "needs_confirmation") {
+          setConflicts(result.conflicts);
+          return;
+        }
+        playCommitChord(soundEnabled);
+        setConflicts([]);
+        setStagedPixels([]);
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error ? err.message : "Could not place pixels"
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [stagedPixels, submitting, commitTurn, soundEnabled]
+  );
+
   // Keyboard shortcuts
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
       ) {
         return;
       }
+
       if (e.code === "Space") {
         e.preventDefault();
         setSpacePressed(true);
@@ -140,9 +173,23 @@ export function PixelCanvasStudio({
           return prev.slice(0, -1);
         });
       } else if (
-        e.key === "Escape" &&
+        e.key === "Enter" &&
+        !(e.target instanceof HTMLButtonElement) &&
+        !(e.target instanceof HTMLAnchorElement) &&
+        !replayOpen &&
+        isMyTurn &&
+        stagedPixels.length > 0 &&
+        !submitting &&
         conflicts.length === 0 &&
         !showTurnSettings
+      ) {
+        e.preventDefault();
+        void submitTurn(false);
+      } else if (
+        e.key === "Escape" &&
+        conflicts.length === 0 &&
+        !showTurnSettings &&
+        !activityOpen
       ) {
         setStagedPixels((prev) => {
           if (prev.length > 0) playUndoChime(soundEnabled);
@@ -163,7 +210,17 @@ export function PixelCanvasStudio({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [soundEnabled, conflicts.length, showTurnSettings]);
+  }, [
+    soundEnabled,
+    conflicts.length,
+    showTurnSettings,
+    activityOpen,
+    replayOpen,
+    isMyTurn,
+    stagedPixels.length,
+    submitting,
+    submitTurn,
+  ]);
 
   // Replay animation loop
   useEffect(() => {
@@ -264,29 +321,6 @@ export function PixelCanvasStudio({
     ]
   );
 
-  async function submitTurn(confirmOverwrite: boolean) {
-    if (stagedPixels.length === 0 || submitting) return;
-    setSubmitting(true);
-    setErrorMsg(null);
-
-    try {
-      const result = await commitTurn(stagedPixels, confirmOverwrite);
-      if (result.status === "needs_confirmation") {
-        setConflicts(result.conflicts);
-        return;
-      }
-      playCommitChord(soundEnabled);
-      setConflicts([]);
-      setStagedPixels([]);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Could not place pixels"
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
   async function handleSaveTurnLimit() {
     setSavingTurnLimit(true);
     setErrorMsg(null);
@@ -337,6 +371,8 @@ export function PixelCanvasStudio({
         latestPartnerTurn={latestPartnerTurn}
         highlightLastTurn={highlightLastTurn}
         onToggleHighlightLastTurn={() => setHighlightLastTurn((v) => !v)}
+        activityOpen={activityOpen}
+        onToggleActivity={() => setActivityOpen((v) => !v)}
         turnLimitDraft={turnLimitDraft}
         onChangeTurnLimitDraft={setTurnLimitDraft}
         showTurnSettings={showTurnSettings}
@@ -352,6 +388,7 @@ export function PixelCanvasStudio({
           } else {
             setReplayTurn(0);
             setReplayOpen(true);
+            setActivityOpen(false);
             setReplayPlaying(artwork.turn_number > 0);
           }
         }}
@@ -380,60 +417,84 @@ export function PixelCanvasStudio({
         partner={partner}
         latestPartnerTurn={latestPartnerTurn}
         highlightLastTurn={highlightLastTurn}
+        focusRequest={focusRequest}
         errorMsg={errorMsg}
         onCellAction={handleCellAction}
+        overlay={
+          <TurnActivityPanel
+            open={activityOpen && !replayOpen}
+            onClose={() => setActivityOpen(false)}
+            history={artwork.history}
+            currentUser={currentUser}
+            partner={partner}
+            onFocusPoints={(points) =>
+              setFocusRequest({ points, id: Date.now() })
+            }
+          />
+        }
       />
 
-      <StudioBottomDock
-        replayOpen={replayOpen}
-        replayPlaying={replayPlaying}
-        replayTurn={replayTurn}
-        maxTurn={artwork.turn_number}
-        replaySpeedMs={replaySpeedMs}
-        replayAuthor={replayAuthor}
-        onToggleReplayPlay={() => {
-          if (replayTurn >= artwork.turn_number) {
+      {replayOpen ? (
+        <ReplayBar
+          replayPlaying={replayPlaying}
+          replayTurn={replayTurn}
+          maxTurn={artwork.turn_number}
+          replaySpeedMs={replaySpeedMs}
+          replayAuthor={replayAuthor}
+          onTogglePlay={() => {
+            if (replayTurn >= artwork.turn_number) {
+              setReplayTurn(0);
+            }
+            setReplayPlaying((p) => !p);
+          }}
+          onRestart={() => {
+            setReplayPlaying(false);
             setReplayTurn(0);
-          }
-          setReplayPlaying((p) => !p);
-        }}
-        onRestartReplay={() => {
-          setReplayPlaying(false);
-          setReplayTurn(0);
-        }}
-        onScrubReplay={(turn) => {
-          setReplayPlaying(false);
-          setReplayTurn(turn);
-        }}
-        onChangeReplaySpeed={setReplaySpeedMs}
-        onCloseReplay={() => {
-          setReplayOpen(false);
-          setReplayPlaying(false);
-        }}
-        tool={tool}
-        onSelectTool={setTool}
-        selectedColor={selectedColor}
-        onSelectColor={(color) => {
-          setSelectedColor(color);
-          if (tool === "eyedropper") setTool("draw");
-        }}
-        stagedCount={stagedPixels.length}
-        pixelsPerTurn={artwork.pixels_per_turn}
-        isMyTurn={isMyTurn}
-        hasPartner={Boolean(artwork.partner_id)}
-        submitting={submitting}
-        onUndoStaged={() => {
-          setStagedPixels((prev) => {
-            if (prev.length > 0) playUndoChime(soundEnabled);
-            return prev.slice(0, -1);
-          });
-        }}
-        onClearStaged={() => {
-          if (stagedPixels.length > 0) playUndoChime(soundEnabled);
-          setStagedPixels([]);
-        }}
-        onSubmitTurn={() => void submitTurn(false)}
-      />
+          }}
+          onScrub={(turn) => {
+            setReplayPlaying(false);
+            setReplayTurn(turn);
+          }}
+          onChangeSpeed={setReplaySpeedMs}
+          onClose={() => {
+            setReplayOpen(false);
+            setReplayPlaying(false);
+          }}
+        />
+      ) : (
+        <footer className="calm-transition z-20 border-t border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-3 backdrop-blur-md sm:px-6">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+            <ToolButtons tool={tool} onSelectTool={setTool} />
+
+            <ColorPalette
+              selectedColor={selectedColor}
+              onSelectColor={(color) => {
+                setSelectedColor(color);
+                if (tool === "eyedropper") setTool("draw");
+              }}
+            />
+
+            <ToolDock
+              stagedCount={stagedPixels.length}
+              pixelsPerTurn={artwork.pixels_per_turn}
+              isMyTurn={isMyTurn}
+              hasPartner={Boolean(artwork.partner_id)}
+              submitting={submitting}
+              onUndoStaged={() => {
+                setStagedPixels((prev) => {
+                  if (prev.length > 0) playUndoChime(soundEnabled);
+                  return prev.slice(0, -1);
+                });
+              }}
+              onClearStaged={() => {
+                if (stagedPixels.length > 0) playUndoChime(soundEnabled);
+                setStagedPixels([]);
+              }}
+              onSubmitTurn={() => void submitTurn(false)}
+            />
+          </div>
+        </footer>
+      )}
 
       <OverwriteConfirmModal
         conflicts={conflicts}
