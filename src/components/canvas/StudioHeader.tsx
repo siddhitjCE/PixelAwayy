@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { useTheme } from "@/components/ui/ThemeProvider";
+
 import Link from "next/link";
 import { ArrowLeft, Check, Copy, History, Play, RefreshCw } from "lucide-react";
 import { StudioSettingsMenu } from "@/components/canvas/StudioSettingsMenu";
@@ -88,6 +91,65 @@ export function StudioHeader({
   onToggleReplay,
   onExportPng,
 }: StudioHeaderProps) {
+  const { theme } = useTheme();
+  const isYuletide = theme === "yuletide";
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!isYuletide || !header) return;
+
+    const updateBulbCollisions = () => {
+      const bulbs = header.querySelectorAll<HTMLElement>("[data-studio-bulb]");
+      const obstacles = header.querySelectorAll<HTMLElement>(
+        "h1, a, button, [data-header-obstacle]"
+      );
+      const obstacleRects: DOMRect[] = [];
+      obstacles.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) obstacleRects.push(r);
+      });
+
+      const pad = 4;
+      bulbs.forEach((bulb) => {
+        const inner = bulb.querySelector<HTMLElement>("[data-studio-bulb-inner]");
+        if (!inner) return;
+        const b = bulb.getBoundingClientRect();
+        const hits = obstacleRects.some(
+          (r) =>
+            !(
+              b.right + pad < r.left ||
+              b.left - pad > r.right ||
+              b.bottom + pad < r.top ||
+              b.top - pad > r.bottom
+            )
+        );
+        if (hits) {
+          inner.classList.add("festive-deco-out-top");
+        } else {
+          inner.classList.remove("festive-deco-out-top");
+        }
+      });
+    };
+
+    const raf = requestAnimationFrame(updateBulbCollisions);
+    window.addEventListener("resize", updateBulbCollisions);
+    const observer = new MutationObserver(() => {
+      requestAnimationFrame(updateBulbCollisions);
+    });
+    observer.observe(header, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updateBulbCollisions);
+      observer.disconnect();
+    };
+  }, [isYuletide]);
+
   let turnLabel = "Waiting for partner";
   let turnPillClass =
     "bg-[var(--badge-neutral-bg)] text-[var(--badge-neutral-ink)] border-[var(--badge-neutral-border)]";
@@ -102,7 +164,67 @@ export function StudioHeader({
   }
 
   return (
-    <header className="calm-transition relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-2.5 backdrop-blur-md sm:px-6">
+    <header
+      ref={headerRef}
+      className={`calm-transition relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 backdrop-blur-md sm:px-6 ${
+        isYuletide ? "pb-2.5 pt-4" : "py-2.5"
+      }`}
+    >
+      {isYuletide && (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-7 overflow-hidden"
+          aria-hidden="true"
+        >
+          <svg
+            viewBox="0 0 1200 22"
+            preserveAspectRatio="none"
+            className="h-5 w-full opacity-75"
+          >
+            <path
+              d="M0,3 Q75,14 150,4 T300,4 T450,4 T600,4 T750,4 T900,4 T1050,4 T1200,3"
+              fill="none"
+              stroke="rgba(166, 200, 184, 0.45)"
+              strokeWidth="1.5"
+            />
+          </svg>
+          {[
+            { pct: 6, top: 2, color: "#F6D27A", glow: "rgba(246,210,122,0.5)", delay: "0s" },
+            { pct: 16, top: 4, color: "#E66E68", glow: "rgba(230,110,104,0.45)", delay: "0.7s" },
+            { pct: 27, top: 3, color: "#76D6B0", glow: "rgba(118,214,176,0.45)", delay: "1.4s" },
+            { pct: 38, top: 5, color: "#8CBDF6", glow: "rgba(140,189,246,0.45)", delay: "0.4s" },
+            { pct: 50, top: 3, color: "#F6D27A", glow: "rgba(246,210,122,0.5)", delay: "1.9s" },
+            { pct: 62, top: 5, color: "#E66E68", glow: "rgba(230,110,104,0.45)", delay: "1.0s" },
+            { pct: 73, top: 3, color: "#76D6B0", glow: "rgba(118,214,176,0.45)", delay: "2.3s" },
+            { pct: 84, top: 4, color: "#8CBDF6", glow: "rgba(140,189,246,0.45)", delay: "0.2s" },
+            { pct: 94, top: 2, color: "#F6D27A", glow: "rgba(246,210,122,0.5)", delay: "1.5s" },
+          ].map((bulb, idx) => (
+            <div
+              key={idx}
+              data-studio-bulb
+              style={{ left: `${bulb.pct}%`, top: `${bulb.top}px` }}
+              className="absolute h-5 w-4 -translate-x-1/2"
+            >
+              <div
+                data-studio-bulb-inner
+                className="festive-deco flex h-full w-full items-start justify-center"
+              >
+                <svg
+                  width="12"
+                  height="16"
+                  viewBox="0 0 12 16"
+                  className="animate-twinkle overflow-visible"
+                  style={{ animationDelay: bulb.delay }}
+                >
+                  <circle cx="6" cy="9" r="7" fill={bulb.glow} />
+                  <rect x="4" y="0" width="4" height="3" fill="#6E7C88" />
+                  <rect x="3" y="3" width="6" height="6" rx="1" fill={bulb.color} />
+                  <rect x="4" y="4" width="2" height="2" fill="#FFFFFF" opacity="0.7" />
+                </svg>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {/* Left: Navigation & Canvas Title */}
       <div className="flex items-center gap-3">
         <Link
@@ -121,6 +243,7 @@ export function StudioHeader({
       {/* Center: Unified Two-Player Turn Pill */}
       <div className="flex flex-wrap items-center gap-2">
         <div
+          data-header-obstacle
           className={`calm-transition inline-flex items-center gap-2 rounded-full border py-1 pl-1.5 pr-3 text-xs font-medium ${turnPillClass}`}
         >
           <div className="flex items-center -space-x-1">

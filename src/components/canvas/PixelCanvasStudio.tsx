@@ -525,7 +525,10 @@ export function PixelCanvasStudio({
           }}
         />
       ) : (
-        <footer className="calm-transition z-20 border-t border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-3 backdrop-blur-md sm:px-6">
+        <footer
+          data-snow-ledge
+          className="calm-transition z-20 border-t border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-3 backdrop-blur-md sm:px-6"
+        >
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
             <ToolButtons tool={tool} onSelectTool={setTool} />
 

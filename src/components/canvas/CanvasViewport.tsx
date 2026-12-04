@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { Compass, Grid3X3, Maximize2, Sparkles, X, ZoomIn, ZoomOut } from "lucide-react";
+import { useTheme } from "@/components/ui/ThemeProvider";
 import { formatRelativeTime } from "@/lib/format";
 import { pixelKey } from "@/hooks/useArtworkStudio";
 import {
@@ -21,6 +22,26 @@ import {
   type ToolMode,
 } from "@/components/canvas/studioUtils";
 import type { PixelDTO, ProfileDTO, StagedPixel } from "@/types/pixelaway";
+
+interface StudioSnowflake {
+  x: number;
+  y: number;
+  r: number;
+  vy: number;
+  vx: number;
+  phase: number;
+  alpha: number;
+  pixelArt: boolean;
+}
+
+interface StudioSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  createdAt: number;
+}
 
 export interface FocusRequest {
   points: Array<{ x: number; y: number }>;
@@ -88,6 +109,8 @@ export function CanvasViewport({
 }: CanvasViewportProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const { theme } = useTheme();
+  const isYuletide = theme === "yuletide";
 
   const [viewportSize, setViewportSize] = useState({ width: 800, height: 600 });
   const viewportSizeRef = useRef(viewportSize);
@@ -105,6 +128,9 @@ export function CanvasViewport({
 
   // Tactile placement ripples rendered via rAF only while active
   const ripplesRef = useRef<CanvasRipple[]>([]);
+  const sparksRef = useRef<StudioSpark[]>([]);
+  const studioFlakesRef = useRef<StudioSnowflake[]>([]);
+  const renderSheetRef = useRef<() => void>(() => {});
   const prevStagedKeysRef = useRef<Set<string>>(new Set());
   const [rippleTick, setRippleTick] = useState(0);
   const rippleRafRef = useRef<number | null>(null);
@@ -288,9 +314,26 @@ export function CanvasViewport({
         color: sp.color,
         createdAt: now,
       });
+
+      if (isYuletide) {
+        const cam = cameraRef.current;
+        const cx = cam.x + (sp.x + 0.5) * cam.zoom;
+        const cy = cam.y + (sp.y + 0.5) * cam.zoom;
+        for (let i = 0; i < 4; i++) {
+          const angle = (Math.PI * 2 * i) / 4 + Math.random() * 0.6;
+          sparksRef.current.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * (24 + Math.random() * 20),
+            vy: Math.sin(angle) * (24 + Math.random() * 20) - 10,
+            color: i % 2 === 0 ? "#F6D27A" : sp.color,
+            createdAt: now,
+          });
+        }
+      }
     }
 
-    if (rippleRafRef.current === null) {
+    if (rippleRafRef.current === null && !isYuletide) {
       const animateRipples = () => {
         const current = performance.now();
         ripplesRef.current = ripplesRef.current.filter(
@@ -305,7 +348,7 @@ export function CanvasViewport({
       };
       rippleRafRef.current = requestAnimationFrame(animateRipples);
     }
-  }, [stagedPixels]);
+  }, [stagedPixels, isYuletide]);
 
   // Non-passive native wheel listener so pinch/scroll zoom never zooms the browser page
   useEffect(() => {
@@ -373,20 +416,104 @@ export function CanvasViewport({
   }, [artworkBounds, pixels.length, replayOpen, camera, viewportSize]);
 
   // Draw unbounded dynamic pixel sheet
-  useEffect(() => {
+  const renderSheet = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.floor(viewportSize.width * dpr));
-    canvas.height = Math.max(1, Math.floor(viewportSize.height * dpr));
+    const targetW = Math.max(1, Math.floor(viewportSize.width * dpr));
+    const targetH = Math.max(1, Math.floor(viewportSize.height * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Fill entire viewport with paper tone — no fixed walls
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, viewportSize.width, viewportSize.height);
+
+    // Subtle Yuletide frost wash, warm corner lantern glow, and sparse drifting flakes behind pixel art
+    if (isYuletide) {
+      const w = viewportSize.width;
+      const h = viewportSize.height;
+
+      const auroraWash = ctx.createLinearGradient(0, 0, w * 0.4, h * 0.45);
+      auroraWash.addColorStop(
+        0,
+        darkPaper ? "rgba(94, 212, 168, 0.055)" : "rgba(116, 178, 162, 0.05)"
+      );
+      auroraWash.addColorStop(
+        0.55,
+        darkPaper ? "rgba(125, 178, 232, 0.035)" : "rgba(148, 186, 224, 0.03)"
+      );
+      auroraWash.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = auroraWash;
+      ctx.fillRect(0, 0, w, h);
+
+      const leftGlow = ctx.createRadialGradient(
+        0,
+        h,
+        8,
+        0,
+        h,
+        Math.max(220, w * 0.28)
+      );
+      leftGlow.addColorStop(
+        0,
+        darkPaper ? "rgba(246, 200, 108, 0.075)" : "rgba(220, 166, 78, 0.065)"
+      );
+      leftGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = leftGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      const rightGlow = ctx.createRadialGradient(
+        w,
+        h,
+        8,
+        w,
+        h,
+        Math.max(220, w * 0.28)
+      );
+      rightGlow.addColorStop(
+        0,
+        darkPaper ? "rgba(246, 200, 108, 0.065)" : "rgba(220, 166, 78, 0.055)"
+      );
+      rightGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = rightGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      const flakeTint = darkPaper ? "232, 242, 255" : "92, 118, 152";
+      for (const flake of studioFlakesRef.current) {
+        const px = Math.round(flake.x);
+        const py = Math.round(flake.y);
+        const sz = Math.max(1, Math.round(flake.r));
+        ctx.fillStyle = `rgba(${flakeTint}, ${flake.alpha.toFixed(3)})`;
+        ctx.fillRect(px, py, sz, sz);
+        if (flake.pixelArt) {
+          const p = Math.max(1, Math.round(sz * 0.75));
+          ctx.fillRect(px - p, py, p, p);
+          ctx.fillRect(px + sz, py, p, p);
+          ctx.fillRect(px, py - p, p, p);
+          ctx.fillRect(px, py + sz, p, p);
+          ctx.fillStyle = `rgba(${flakeTint}, ${(flake.alpha * 0.5).toFixed(3)})`;
+          ctx.fillRect(px - p * 2, py, p, p);
+          ctx.fillRect(px + sz + p, py, p, p);
+          ctx.fillRect(px, py - p * 2, p, p);
+          ctx.fillRect(px, py + sz + p, p, p);
+        } else if (sz >= 2) {
+          ctx.fillStyle = `rgba(${flakeTint}, ${(flake.alpha * 0.45).toFixed(3)})`;
+          ctx.fillRect(px - sz, py, sz, sz);
+          ctx.fillRect(px + sz, py, sz, sz);
+          ctx.fillRect(px, py - sz, sz, sz);
+          ctx.fillRect(px, py + sz, sz, sz);
+        }
+      }
+      ctx.restore();
+    }
 
     const visMinX = Math.floor(-camera.x / camera.zoom) - 1;
     const visMaxX = Math.ceil((viewportSize.width - camera.x) / camera.zoom) + 1;
@@ -548,9 +675,9 @@ export function CanvasViewport({
       );
     }
 
-    // Soft expanding placement ripples
+    // Soft expanding placement ripples & Yuletide pixel sparks
+    const now = performance.now();
     if (!replayOpen && ripplesRef.current.length > 0) {
-      const now = performance.now();
       for (const ripple of ripplesRef.current) {
         const progress = Math.min(1, (now - ripple.createdAt) / 540);
         const eased = 1 - Math.pow(1 - progress, 3);
@@ -565,6 +692,20 @@ export function CanvasViewport({
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    if (!replayOpen && isYuletide && sparksRef.current.length > 0) {
+      for (const spark of sparksRef.current) {
+        const age = Math.min(1, (now - spark.createdAt) / 600);
+        if (age >= 1) continue;
+        const sx = spark.x + spark.vx * age * 0.5;
+        const sy = spark.y + spark.vy * age * 0.5 + 16 * age * age;
+        ctx.save();
+        ctx.globalAlpha = (1 - age) * 0.85;
+        ctx.fillStyle = spark.color;
+        ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 3, 3);
         ctx.restore();
       }
     }
@@ -587,8 +728,94 @@ export function CanvasViewport({
     replayPixelMap,
     highlightLastTurn,
     latestPartnerTurn,
-    rippleTick,
+    isYuletide,
   ]);
+
+  useEffect(() => {
+    renderSheetRef.current = renderSheet;
+    renderSheet();
+  }, [renderSheet]);
+
+  useEffect(() => {
+    if (rippleTick > 0) {
+      renderSheetRef.current();
+    }
+  }, [rippleTick]);
+
+  // Ambient Yuletide snow drift + unified ripple/spark animation on Canvas Studio
+  useEffect(() => {
+    if (!isYuletide) {
+      studioFlakesRef.current = [];
+      sparksRef.current = [];
+      return;
+    }
+
+    const w = Math.max(1, viewportSize.width);
+    const h = Math.max(1, viewportSize.height);
+    const count = Math.min(28, Math.max(14, Math.round(w / 52)));
+    studioFlakesRef.current = Array.from({ length: count }, (_, idx) => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: -6 + Math.random() * 12,
+      vy: 10 + Math.random() * 14,
+      r: idx % 4 === 0 ? 2 : 1.5,
+      alpha: 0.14 + Math.random() * 0.16,
+      phase: Math.random() * Math.PI * 2,
+      pixelArt: idx % 5 === 0,
+    }));
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReduced) {
+      renderSheetRef.current();
+      return;
+    }
+
+    let rafId = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      last = now;
+
+      if (!document.hidden) {
+        const wNow = Math.max(1, viewportSize.width);
+        const hNow = Math.max(1, viewportSize.height);
+        for (const flake of studioFlakesRef.current) {
+          flake.x += (flake.vx + Math.sin(now * 0.0011 + flake.phase) * 5) * dt;
+          flake.y += flake.vy * dt;
+          if (flake.y > hNow + 8) {
+            flake.y = -8;
+            flake.x = Math.random() * wNow;
+          }
+          if (flake.x < -8) flake.x = wNow + 8;
+          if (flake.x > wNow + 8) flake.x = -8;
+        }
+
+        if (ripplesRef.current.length > 0) {
+          ripplesRef.current = ripplesRef.current.filter(
+            (r) => now - r.createdAt < 540
+          );
+        }
+        if (sparksRef.current.length > 0) {
+          sparksRef.current = sparksRef.current.filter(
+            (s) => now - s.createdAt < 600
+          );
+        }
+
+        renderSheetRef.current();
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+    };
+  }, [isYuletide, viewportSize.width, viewportSize.height]);
 
   function clientToCell(clientX: number, clientY: number) {
     const canvas = canvasRef.current;

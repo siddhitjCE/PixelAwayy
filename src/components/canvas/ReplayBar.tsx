@@ -41,7 +41,10 @@ export function ReplayBar({
   onClose,
 }: ReplayBarProps) {
   return (
-    <div className="animate-gentle-in calm-transition z-20 flex flex-wrap items-center justify-center gap-3 border-t border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-3.5 backdrop-blur-md sm:gap-4 sm:px-6">
+    <div
+      data-snow-ledge
+      className="animate-gentle-in calm-transition z-20 flex flex-wrap items-center justify-center gap-3 border-t border-[var(--border-soft)] bg-[var(--bg-paper-glass)] px-4 py-3.5 backdrop-blur-md sm:gap-4 sm:px-6"
+    >
       <div className="flex items-center gap-1.5">
         <button
           type="button"
