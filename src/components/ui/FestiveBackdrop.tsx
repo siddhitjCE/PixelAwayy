@@ -340,7 +340,7 @@ export function FestiveBackdrop() {
           <circle cx="14" cy="19" r="18" fill="#F6D07C" opacity="0.09" />
         </g>
 
-        <g transform="translate(1196, 122)">
+        <g transform="translate(840, 122)">
           <rect x="0" y="9" width="24" height="18" rx="1.5" fill="#101F29" />
           <polygon points="-3,10 12,-1 27,10" fill="#172C38" />
           <polygon points="-2,9 12,-1 26,9 23,11 12,1.5 1,11" fill="rgba(235, 244, 250, 0.35)" />
