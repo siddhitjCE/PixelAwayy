@@ -16,6 +16,7 @@ import {
   THEME_STORAGE_KEY,
   type ThemeId,
 } from "@/lib/theme";
+import { FestiveBackdrop } from "@/components/ui/FestiveBackdrop";
 
 interface ThemeContextValue {
   theme: ThemeId;
@@ -53,6 +54,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme }}>
+      {theme === "yuletide" && <FestiveBackdrop />}
       {children}
     </ThemeContext.Provider>
   );

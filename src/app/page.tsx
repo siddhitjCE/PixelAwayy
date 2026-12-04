@@ -29,7 +29,7 @@ export default async function HomePage({
 
   return (
     <div className="bg-calm-wash min-h-screen">
-      <main className="mx-auto flex min-h-screen max-w-6xl flex-col justify-between px-6 py-7 sm:px-10">
+      <main className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col justify-between px-6 pb-6 pt-10 sm:px-10">
         <header className="animate-gentle-in flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="grid h-9 w-9 grid-cols-2 gap-0.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-1.5 shadow-[var(--shadow-xs)]">

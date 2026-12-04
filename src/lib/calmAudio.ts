@@ -82,7 +82,11 @@ function playTone(
 export function playPixelChime(x: number, y: number, enabled = true): void {
   if (!enabled) return;
   const index = Math.abs(x * 3 + y * 5) % PENTATONIC_HZ.length;
-  playTone(PENTATONIC_HZ[index], 0.24, 0.032, 0, "sine");
+  const isFestive =
+    typeof document !== "undefined" &&
+    document.documentElement.dataset.theme === "yuletide";
+  const freq = isFestive ? PENTATONIC_HZ[index] * 1.5 : PENTATONIC_HZ[index];
+  playTone(freq, isFestive ? 0.34 : 0.24, isFestive ? 0.024 : 0.032, 0, "sine");
 }
 
 /** Play a softer descending tap when removing or undoing a staged pixel. */

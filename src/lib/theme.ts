@@ -1,6 +1,6 @@
-export type ThemeId = "linen" | "mist" | "dusk";
+export type ThemeId = "linen" | "mist" | "dusk" | "yuletide";
 
-export type ThemeCollection = "Daylight" | "Botanical" | "Night Sky";
+export type ThemeCollection = "Daylight" | "Botanical" | "Night Sky" | "Seasonal";
 
 export interface ThemePreviewPalette {
   canvas: string;
@@ -19,6 +19,7 @@ export interface ThemeDefinition {
   collection: ThemeCollection;
   tagline: string;
   creator: string;
+  badge?: string;
   preview: ThemePreviewPalette;
 }
 
@@ -30,6 +31,7 @@ export const THEME_COLLECTIONS: Array<"All" | ThemeCollection> = [
   "Daylight",
   "Botanical",
   "Night Sky",
+  "Seasonal",
 ];
 
 export const THEMES: ThemeDefinition[] = [
@@ -84,6 +86,25 @@ export const THEMES: ThemeDefinition[] = [
       orbBottom: "#E5987E",
     },
   },
+  {
+    id: "yuletide",
+    name: "Yuletide Snowfall",
+    collection: "Seasonal",
+    tagline:
+      "Animated snowfall, northern aurora, twinkling fairy lights, and candlelit pine.",
+    creator: "Holiday Edition",
+    badge: "Animated",
+    preview: {
+      canvas: "#0E1A24",
+      paper: "#172632",
+      subtle: "#1E303D",
+      ink: "#F7F2E8",
+      accent: "#D95D4C",
+      sage: "#5E9B78",
+      orbTop: "#E8C67A",
+      orbBottom: "#C94E43",
+    },
+  },
 ];
 
 export function getThemeDefinition(id: ThemeId): ThemeDefinition {
@@ -91,7 +112,12 @@ export function getThemeDefinition(id: ThemeId): ThemeDefinition {
 }
 
 export function isValidTheme(value: unknown): value is ThemeId {
-  return value === "linen" || value === "mist" || value === "dusk";
+  return (
+    value === "linen" ||
+    value === "mist" ||
+    value === "dusk" ||
+    value === "yuletide"
+  );
 }
 
 export function getStoredTheme(): ThemeId {

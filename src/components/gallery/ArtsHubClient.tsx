@@ -168,7 +168,7 @@ export function ArtsHubClient({
 
   return (
     <div className="bg-calm-wash min-h-screen">
-      <div className="animate-gentle-in mx-auto max-w-6xl px-6 py-8 sm:px-10">
+      <div className="animate-gentle-in relative z-10 mx-auto max-w-6xl px-6 pb-8 pt-11 sm:px-10">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-soft)] pb-6">
           <div className="flex items-center gap-3.5">
             <div className="grid h-10 w-10 grid-cols-2 gap-0.5 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-paper)] p-1.5 shadow-[var(--shadow-xs)]">

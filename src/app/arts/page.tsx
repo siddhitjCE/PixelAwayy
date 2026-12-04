@@ -46,7 +46,7 @@ export default async function ArtsPage() {
   if (loadError) {
     return (
       <main className="bg-calm-wash flex min-h-screen items-center justify-center px-6 py-12">
-        <div className="paper-surface animate-gentle-in w-full max-w-lg rounded-3xl p-8">
+        <div className="paper-surface animate-gentle-in relative z-10 w-full max-w-lg rounded-3xl p-8">
           <h1 className="text-lg font-semibold text-[var(--ink-primary)]">
             Could not load your studio
           </h1>

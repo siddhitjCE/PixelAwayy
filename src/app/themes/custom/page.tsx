@@ -38,7 +38,7 @@ export default function CustomThemeComingSoonPage() {
 
   return (
     <main className="bg-calm-wash flex min-h-screen items-center justify-center px-6 py-12">
-      <div className="paper-surface animate-gentle-in w-full max-w-md rounded-3xl p-7 sm:p-8">
+      <div className="paper-surface animate-gentle-in relative z-10 w-full max-w-md rounded-3xl p-7 sm:p-8">
         <div className="mb-6 flex items-center justify-between gap-3">
           <button
             type="button"

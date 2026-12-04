@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   description: "A quiet, turn-by-turn shared pixel art sheet for two.",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('pixelaway:theme');if(t==='linen'||t==='mist'||t==='dusk'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='linen';}}catch(e){document.documentElement.dataset.theme='linen';}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('pixelaway:theme');if(t==='linen'||t==='mist'||t==='dusk'||t==='yuletide'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='linen';}}catch(e){document.documentElement.dataset.theme='linen';}})();`;
 
 export default function RootLayout({
   children,
