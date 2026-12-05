@@ -487,12 +487,19 @@ export function LakesideBackdrop() {
         }}
       />
 
-      {/* Soft valley sunset bloom */}
+      {/* Soft valley sunset bloom & gentle morning mist veil on left pine bank */}
       <div
         className="animate-aurora absolute left-[18%] top-[6%] h-[42vh] w-[62vw] rounded-full blur-3xl"
         style={{
           background:
             "radial-gradient(ellipse at center, rgba(255, 236, 186, 0.42) 0%, rgba(235, 186, 110, 0.14) 52%, transparent 75%)",
+        }}
+      />
+      <div
+        className="absolute -left-[6%] top-[16%] h-[44vh] w-[52vw] rounded-full blur-3xl"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, rgba(252, 246, 232, 0.34) 0%, rgba(244, 238, 224, 0.12) 55%, transparent 78%)",
         }}
       />
 
