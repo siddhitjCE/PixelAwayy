@@ -291,7 +291,7 @@ export function LakesideBackdrop() {
             nextSmokeCooldown = 0.65 + Math.random() * 0.45;
             smokeRef.current.push({
               x: rect.left + 1140 * scaleX,
-              y: rect.top + 32 * scaleY,
+              y: rect.top + 10 * scaleY,
               vx: 7 + Math.random() * 7,
               vy: -16 - Math.random() * 7,
               r: 3.5 + Math.random() * 2.5,
@@ -305,8 +305,8 @@ export function LakesideBackdrop() {
           if (hearthVisible && nextEmberCooldown <= 0) {
             nextEmberCooldown = 0.45 + Math.random() * 0.55;
             sparksRef.current.push({
-              x: rect.left + (998 + (Math.random() - 0.5) * 14) * scaleX,
-              y: rect.top + 132 * scaleY,
+              x: rect.left + (994 + (Math.random() - 0.5) * 14) * scaleX,
+              y: rect.top + 110 * scaleY,
               vx: -5 + Math.random() * 14,
               vy: -20 - Math.random() * 14,
               r: 1.4 + Math.random() * 1.1,
@@ -532,17 +532,17 @@ export function LakesideBackdrop() {
                 ? "festive-deco-out-bottom"
                 : ""
             }`}
-            style={{ transformOrigin: "110px 158px" }}
+            style={{ transformOrigin: "110px 134px" }}
           >
             <path
-              d="M0,148 Q85,134 185,148 Q214,156 226,164 Q120,166 0,164 Z"
+              d="M0,124 Q85,112 185,124 Q214,132 226,140 Q120,142 0,140 Z"
               fill="#3F5C4A"
               stroke="#24332A"
               strokeWidth="2"
             />
             <ellipse
               cx="58"
-              cy="154"
+              cy="130"
               rx="24"
               ry="9"
               fill="#B68B64"
@@ -551,7 +551,7 @@ export function LakesideBackdrop() {
             />
             <ellipse
               cx="112"
-              cy="158"
+              cy="134"
               rx="20"
               ry="8"
               fill="#977459"
@@ -560,7 +560,7 @@ export function LakesideBackdrop() {
             />
             <ellipse
               cx="158"
-              cy="160"
+              cy="136"
               rx="14"
               ry="5.5"
               fill="#C39A72"
@@ -570,7 +570,7 @@ export function LakesideBackdrop() {
           </g>
         </g>
 
-        {/* Right rocky mossy clearing holding cabin & shared campfire above bottom bar */}
+        {/* Right rocky mossy clearing holding cabin & shared campfire clear above footer */}
         <g data-deco-id="lakeside-shore-right">
           <g
             className={`festive-deco ${
@@ -578,22 +578,22 @@ export function LakesideBackdrop() {
                 ? "festive-deco-out-bottom"
                 : ""
             }`}
-            style={{ transformOrigin: "1080px 150px" }}
+            style={{ transformOrigin: "1080px 128px" }}
           >
             <path
-              d="M845,160 Q940,132 1075,128 Q1220,126 1355,150 Q1285,166 1110,165 Q945,165 845,160 Z"
+              d="M845,136 Q940,108 1075,104 Q1220,102 1355,126 Q1285,142 1110,141 Q945,141 845,136 Z"
               fill="#46644F"
               stroke="#24332A"
               strokeWidth="2.2"
             />
             <path
-              d="M905,156 Q1035,140 1170,148 Q1270,154 1320,154 Q1220,164 1080,164 Q960,164 905,156 Z"
+              d="M905,132 Q1035,116 1170,124 Q1270,130 1320,130 Q1220,140 1080,140 Q960,140 905,132 Z"
               fill="#35503F"
             />
             {/* Shoreline stones */}
             <ellipse
               cx="922"
-              cy="155"
+              cy="131"
               rx="20"
               ry="8"
               fill="#B98D67"
@@ -602,7 +602,7 @@ export function LakesideBackdrop() {
             />
             <ellipse
               cx="1032"
-              cy="159"
+              cy="135"
               rx="22"
               ry="8"
               fill="#9B7558"
@@ -611,7 +611,7 @@ export function LakesideBackdrop() {
             />
             <ellipse
               cx="1218"
-              cy="157"
+              cy="133"
               rx="24"
               ry="8.5"
               fill="#B68B64"
@@ -620,7 +620,7 @@ export function LakesideBackdrop() {
             />
             <ellipse
               cx="1282"
-              cy="154"
+              cy="130"
               rx="20"
               ry="8"
               fill="#C79D74"
@@ -631,28 +631,28 @@ export function LakesideBackdrop() {
         </g>
 
         {/* Cozy Campfire & Two Companions Sharing the Lakeside View */}
-        <g data-deco-id="lakeside-hearth" transform="translate(964, 96)">
-          <rect x="-12" y="-10" width="94" height="72" fill="transparent" />
+        <g data-deco-id="lakeside-hearth" transform="translate(960, 74)">
+          <rect x="-10" y="-8" width="90" height="68" fill="transparent" />
           <g
             className={`festive-deco ${
               occludedIds.has("lakeside-hearth") ? "festive-deco-out-bottom" : ""
             }`}
-            style={{ transformOrigin: "36px 48px" }}
+            style={{ transformOrigin: "36px 46px" }}
           >
             {/* Warm campfire halo */}
             <circle
               cx="34"
-              cy="44"
-              r={hearthBoost ? "48" : "34"}
+              cy="40"
+              r={hearthBoost ? "32" : "24"}
               fill="#F5BE68"
-              opacity={hearthBoost ? "0.34" : "0.22"}
+              opacity={hearthBoost ? "0.38" : "0.26"}
             />
             {/* Pebble sandy clearing */}
             <ellipse
               cx="34"
-              cy="56"
-              rx="34"
-              ry="10"
+              cy="54"
+              rx="32"
+              ry="8.5"
               fill="#BBA483"
               opacity="0.72"
             />
@@ -713,8 +713,8 @@ export function LakesideBackdrop() {
         </g>
 
         {/* Illustrated Moss-Roofed A-Frame Timber Cabin */}
-        <g data-deco-id="lakeside-cabin" transform="translate(1076, 26)">
-          <rect x="-8" y="-4" width="138" height="142" fill="transparent" />
+        <g data-deco-id="lakeside-cabin" transform="translate(1076, 4)">
+          <rect x="-8" y="-2" width="138" height="140" fill="transparent" />
           <g
             className={`festive-deco ${
               occludedIds.has("lakeside-cabin") ? "festive-deco-out-bottom" : ""
