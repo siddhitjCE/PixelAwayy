@@ -300,6 +300,83 @@
     var(--shadow-soft);
 }
 
+[data-theme="lakeside"] {
+  color-scheme: light;
+  --bg-canvas: #d6e2dd;
+  --bg-paper: #fcf8f0;
+  --bg-paper-glass: rgba(252, 248, 240, 0.85);
+  --bg-surface: #fffdf9;
+  --bg-subtle: #efe9dc;
+  --bg-input: rgba(246, 240, 229, 0.88);
+  --bg-hover: #f2ece0;
+  --bg-preview-well: rgba(232, 226, 214, 0.9);
+  --bg-preview-empty: #fffdf9;
+
+  --ink-primary: #222b26;
+  --ink-secondary: #4e5e56;
+  --ink-muted: #6f7e75;
+  --ink-placeholder: #8d9a92;
+
+  --border-soft: rgba(54, 78, 66, 0.16);
+  --border-strong: rgba(54, 78, 66, 0.3);
+  --border-subtle: rgba(54, 78, 66, 0.09);
+
+  --accent-warm: #ce7249;
+  --accent-sage: #4e7b68;
+  --accent-focus-ring: rgba(206, 114, 73, 0.18);
+
+  --btn-primary-bg: #25362e;
+  --btn-primary-hover: #334a3f;
+  --btn-primary-ink: #fcf8f0;
+
+  --backdrop-modal: rgba(34, 43, 38, 0.28);
+
+  --shadow-xs: 0 1px 2px rgba(34, 43, 38, 0.06);
+  --shadow-soft: 0 14px 36px -14px rgba(34, 52, 43, 0.14),
+    0 2px 8px -1px rgba(34, 43, 38, 0.05);
+  --shadow-float: 0 20px 46px -16px rgba(28, 44, 36, 0.18),
+    0 4px 14px -2px rgba(28, 44, 36, 0.06);
+
+  --badge-turn-bg: #e7f2ec;
+  --badge-turn-ink: #275341;
+  --badge-turn-border: #b7d5c6;
+
+  --badge-partner-bg: #f9efe7;
+  --badge-partner-ink: #8a4a2d;
+  --badge-partner-border: #e8cab8;
+
+  --badge-neutral-bg: #eee8db;
+  --badge-neutral-ink: #4e5e56;
+  --badge-neutral-border: rgba(54, 78, 66, 0.16);
+
+  --badge-active-bg: #fbf0e8;
+  --badge-active-ink: #974829;
+  --badge-active-border: rgba(206, 114, 73, 0.42);
+
+  --alert-error-bg: #fdf2f1;
+  --alert-error-ink: #9c383d;
+  --alert-error-border: rgba(201, 93, 99, 0.36);
+
+  --alert-notice-bg: #eaf3ed;
+  --alert-notice-ink: #275341;
+  --alert-notice-border: rgba(78, 123, 104, 0.36);
+
+  --alert-warn-bg: #fbf4e2;
+  --alert-warn-ink: #6a521d;
+  --alert-warn-border: rgba(226, 184, 96, 0.58);
+
+  --wash-image:
+    radial-gradient(85% 58% at 22% 8%, rgba(235, 194, 112, 0.28) 0%, transparent 64%),
+    radial-gradient(65% 55% at 86% 18%, rgba(214, 152, 102, 0.16) 0%, transparent 62%),
+    radial-gradient(80% 58% at 50% 96%, rgba(79, 128, 112, 0.2) 0%, transparent 65%);
+}
+
+[data-theme="lakeside"] .paper-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 238, 0.72),
+    var(--shadow-soft);
+}
+
 html,
 body {
   background-color: var(--bg-canvas);
@@ -455,6 +532,26 @@ body {
   animation: hearth-flicker 5.6s ease-in-out infinite;
 }
 
+@keyframes campfire-sway {
+  0%,
+  100% {
+    transform: scaleY(1) skewX(-1.5deg);
+    opacity: 0.92;
+  }
+  40% {
+    transform: scaleY(1.08) skewX(2deg);
+    opacity: 1;
+  }
+  75% {
+    transform: scaleY(0.95) skewX(-1deg);
+    opacity: 0.88;
+  }
+}
+
+.animate-campfire {
+  animation: campfire-sway 2.8s ease-in-out infinite;
+}
+
 .festive-deco {
   transition:
     transform 440ms cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -487,7 +584,8 @@ body {
   .animate-aurora-reverse,
   .animate-twinkle,
   .animate-preview-snow,
-  .animate-hearth {
+  .animate-hearth,
+  .animate-campfire {
     animation: none !important;
   }
 }

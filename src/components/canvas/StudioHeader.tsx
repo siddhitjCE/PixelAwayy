@@ -93,6 +93,7 @@ export function StudioHeader({
 }: StudioHeaderProps) {
   const { theme } = useTheme();
   const isYuletide = theme === "yuletide";
+  const isLakeside = theme === "lakeside";
   const headerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -170,6 +171,16 @@ export function StudioHeader({
         isYuletide ? "pb-2.5 pt-4" : "py-2.5"
       }`}
     >
+      {isLakeside && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-75"
+          style={{
+            background:
+              "linear-gradient(90deg, rgba(235, 194, 112, 0.7), rgba(91, 123, 101, 0.55), rgba(206, 114, 73, 0.65))",
+          }}
+        />
+      )}
       {isYuletide && (
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-7 overflow-hidden"

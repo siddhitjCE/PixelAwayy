@@ -111,6 +111,8 @@ export function CanvasViewport({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const { theme } = useTheme();
   const isYuletide = theme === "yuletide";
+  const isLakeside = theme === "lakeside";
+  const hasAmbient = isYuletide || isLakeside;
 
   const [viewportSize, setViewportSize] = useState({ width: 800, height: 600 });
   const viewportSizeRef = useRef(viewportSize);
@@ -315,7 +317,7 @@ export function CanvasViewport({
         createdAt: now,
       });
 
-      if (isYuletide) {
+      if (hasAmbient) {
         const cam = cameraRef.current;
         const cx = cam.x + (sp.x + 0.5) * cam.zoom;
         const cy = cam.y + (sp.y + 0.5) * cam.zoom;
@@ -326,14 +328,19 @@ export function CanvasViewport({
             y: cy,
             vx: Math.cos(angle) * (24 + Math.random() * 20),
             vy: Math.sin(angle) * (24 + Math.random() * 20) - 10,
-            color: i % 2 === 0 ? "#F6D27A" : sp.color,
+            color:
+              i % 2 === 0
+                ? isYuletide
+                  ? "#F6D27A"
+                  : "#F4B860"
+                : sp.color,
             createdAt: now,
           });
         }
       }
     }
 
-    if (rippleRafRef.current === null && !isYuletide) {
+    if (rippleRafRef.current === null && !hasAmbient) {
       const animateRipples = () => {
         const current = performance.now();
         ripplesRef.current = ripplesRef.current.filter(
@@ -348,7 +355,7 @@ export function CanvasViewport({
       };
       rippleRafRef.current = requestAnimationFrame(animateRipples);
     }
-  }, [stagedPixels, isYuletide]);
+  }, [stagedPixels, hasAmbient, isYuletide]);
 
   // Non-passive native wheel listener so pinch/scroll zoom never zooms the browser page
   useEffect(() => {
@@ -511,6 +518,58 @@ export function CanvasViewport({
           ctx.fillRect(px, py - sz, sz, sz);
           ctx.fillRect(px, py + sz, sz, sz);
         }
+      }
+      ctx.restore();
+    } else if (isLakeside) {
+      const w = viewportSize.width;
+      const h = viewportSize.height;
+
+      const sunsetWash = ctx.createRadialGradient(
+        w * 0.12,
+        0,
+        12,
+        w * 0.12,
+        0,
+        Math.max(280, w * 0.46)
+      );
+      sunsetWash.addColorStop(
+        0,
+        darkPaper ? "rgba(235, 194, 112, 0.06)" : "rgba(232, 186, 102, 0.075)"
+      );
+      sunsetWash.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = sunsetWash;
+      ctx.fillRect(0, 0, w, h);
+
+      const sageMist = ctx.createRadialGradient(
+        w,
+        h,
+        12,
+        w,
+        h,
+        Math.max(260, w * 0.4)
+      );
+      sageMist.addColorStop(
+        0,
+        darkPaper ? "rgba(91, 145, 125, 0.065)" : "rgba(78, 123, 104, 0.055)"
+      );
+      sageMist.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = sageMist;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      for (const mote of studioFlakesRef.current) {
+        const px = Math.round(mote.x);
+        const py = Math.round(mote.y);
+        const sz = Math.max(1.5, Math.round(mote.r));
+        const tint = mote.pixelArt
+          ? darkPaper
+            ? "138, 176, 148"
+            : "78, 123, 104"
+          : darkPaper
+            ? "246, 206, 122"
+            : "206, 114, 73";
+        ctx.fillStyle = `rgba(${tint}, ${(mote.alpha * 0.9).toFixed(3)})`;
+        ctx.fillRect(px, py, sz, sz);
       }
       ctx.restore();
     }
@@ -696,7 +755,7 @@ export function CanvasViewport({
       }
     }
 
-    if (!replayOpen && isYuletide && sparksRef.current.length > 0) {
+    if (!replayOpen && hasAmbient && sparksRef.current.length > 0) {
       for (const spark of sparksRef.current) {
         const age = Math.min(1, (now - spark.createdAt) / 600);
         if (age >= 1) continue;
@@ -729,6 +788,8 @@ export function CanvasViewport({
     highlightLastTurn,
     latestPartnerTurn,
     isYuletide,
+    isLakeside,
+    hasAmbient,
   ]);
 
   useEffect(() => {
@@ -742,9 +803,9 @@ export function CanvasViewport({
     }
   }, [rippleTick]);
 
-  // Ambient Yuletide snow drift + unified ripple/spark animation on Canvas Studio
+  // Ambient Yuletide snow / Lakeside fireflies + unified ripple/spark animation on Canvas Studio
   useEffect(() => {
-    if (!isYuletide) {
+    if (!hasAmbient) {
       studioFlakesRef.current = [];
       sparksRef.current = [];
       return;
@@ -752,16 +813,20 @@ export function CanvasViewport({
 
     const w = Math.max(1, viewportSize.width);
     const h = Math.max(1, viewportSize.height);
-    const count = Math.min(28, Math.max(14, Math.round(w / 52)));
+    const count = isYuletide
+      ? Math.min(28, Math.max(14, Math.round(w / 52)))
+      : Math.min(20, Math.max(10, Math.round(w / 72)));
     studioFlakesRef.current = Array.from({ length: count }, (_, idx) => ({
       x: Math.random() * w,
       y: Math.random() * h,
-      vx: -6 + Math.random() * 12,
-      vy: 10 + Math.random() * 14,
+      vx: isYuletide ? -6 + Math.random() * 12 : -5 + Math.random() * 10,
+      vy: isYuletide ? 10 + Math.random() * 14 : -3 + Math.random() * 6,
       r: idx % 4 === 0 ? 2 : 1.5,
-      alpha: 0.14 + Math.random() * 0.16,
+      alpha: isYuletide
+        ? 0.14 + Math.random() * 0.16
+        : 0.16 + Math.random() * 0.16,
       phase: Math.random() * Math.PI * 2,
-      pixelArt: idx % 5 === 0,
+      pixelArt: isYuletide ? idx % 5 === 0 : idx % 3 === 0,
     }));
 
     const prefersReduced =
@@ -785,9 +850,15 @@ export function CanvasViewport({
         const hNow = Math.max(1, viewportSize.height);
         for (const flake of studioFlakesRef.current) {
           flake.x += (flake.vx + Math.sin(now * 0.0011 + flake.phase) * 5) * dt;
-          flake.y += flake.vy * dt;
+          flake.y += isYuletide
+            ? flake.vy * dt
+            : (flake.vy + Math.cos(now * 0.0009 + flake.phase) * 3.5) * dt;
           if (flake.y > hNow + 8) {
             flake.y = -8;
+            flake.x = Math.random() * wNow;
+          }
+          if (flake.y < -8) {
+            flake.y = hNow + 8;
             flake.x = Math.random() * wNow;
           }
           if (flake.x < -8) flake.x = wNow + 8;
@@ -815,7 +886,7 @@ export function CanvasViewport({
     return () => {
       cancelAnimationFrame(rafId);
     };
-  }, [isYuletide, viewportSize.width, viewportSize.height]);
+  }, [hasAmbient, isYuletide, isLakeside, viewportSize.width, viewportSize.height]);
 
   function clientToCell(clientX: number, clientY: number) {
     const canvas = canvasRef.current;

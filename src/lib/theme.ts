@@ -1,4 +1,4 @@
-export type ThemeId = "linen" | "mist" | "dusk" | "yuletide";
+export type ThemeId = "linen" | "mist" | "dusk" | "yuletide" | "lakeside";
 
 export type ThemeCollection = "Daylight" | "Botanical" | "Night Sky" | "Seasonal";
 
@@ -105,6 +105,25 @@ export const THEMES: ThemeDefinition[] = [
       orbBottom: "#C94E43",
     },
   },
+  {
+    id: "lakeside",
+    name: "Lakeside Hearth",
+    collection: "Botanical",
+    tagline:
+      "Misty alpine lake, warm sunset hills, cabin chimney smoke, and shared campfire glow.",
+    creator: "Scenic Edition",
+    badge: "Animated",
+    preview: {
+      canvas: "#D6E2DD",
+      paper: "#FCF8F0",
+      subtle: "#EFE9DC",
+      ink: "#222B26",
+      accent: "#CE7249",
+      sage: "#4E7B68",
+      orbTop: "#ECC37B",
+      orbBottom: "#4E7B68",
+    },
+  },
 ];
 
 export function getThemeDefinition(id: ThemeId): ThemeDefinition {
@@ -116,7 +135,8 @@ export function isValidTheme(value: unknown): value is ThemeId {
     value === "linen" ||
     value === "mist" ||
     value === "dusk" ||
-    value === "yuletide"
+    value === "yuletide" ||
+    value === "lakeside"
   );
 }
 

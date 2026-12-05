@@ -96,6 +96,7 @@ export function ThemeManagerModal({ open, onClose }: ThemeManagerModalProps) {
         {visibleThemes.map((item) => {
           const equipped = theme === item.id;
           const isFestive = item.id === "yuletide";
+          const isLakeside = item.id === "lakeside";
 
           return (
             <button
@@ -115,9 +116,28 @@ export function ThemeManagerModal({ open, onClose }: ThemeManagerModalProps) {
                 style={{
                   background: isFestive
                     ? "linear-gradient(135deg, #0D1923 0%, #153639 55%, #1D2B3A 100%)"
-                    : item.preview.canvas,
+                    : isLakeside
+                      ? "linear-gradient(180deg, #EED097 0%, #D9E5DC 52%, #7AA79B 100%)"
+                      : item.preview.canvas,
                 }}
               >
+                {isLakeside && (
+                  <>
+                    <div
+                      className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-70 mix-blend-multiply"
+                      style={{
+                        backgroundImage:
+                          "url('/themes/lakeside-backdrop.webp')",
+                      }}
+                    />
+                    <span
+                      className="animate-campfire pointer-events-none absolute bottom-2 right-3 h-2 w-2 rounded-full bg-[#CE7249]"
+                      style={{
+                        boxShadow: "0 0 10px 3px rgba(244, 184, 96, 0.8)",
+                      }}
+                    />
+                  </>
+                )}
                 {isFestive && (
                   <>
                     {/* Mini fairy lights + animated preview snowfall */}
@@ -198,7 +218,13 @@ export function ThemeManagerModal({ open, onClose }: ThemeManagerModalProps) {
                   </span>
                 ) : (
                   item.badge && (
-                    <span className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full border border-white/20 bg-black/30 px-2 py-0.5 text-[10px] font-medium text-[#F6D27A] backdrop-blur-xs">
+                    <span
+                      className={`relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium backdrop-blur-xs ${
+                        isLakeside
+                          ? "border-[#222B26]/15 bg-[#FCF8F0]/88 text-[#8A4A2D]"
+                          : "border-white/20 bg-black/30 text-[#F6D27A]"
+                      }`}
+                    >
                       <Sparkles className="h-2.5 w-2.5" />
                       {item.badge}
                     </span>
