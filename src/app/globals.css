@@ -378,9 +378,21 @@
 }
 
 [data-theme="lakeside"] main h1,
-[data-theme="lakeside"] main p,
-[data-theme="lakeside"] main footer {
+[data-theme="lakeside"] main p {
   text-shadow: 0 1px 14px rgba(252, 248, 240, 0.72);
+}
+
+[data-theme="lakeside"] main > footer {
+  border-color: rgba(252, 248, 240, 0.35);
+}
+
+[data-theme="lakeside"] main > footer span {
+  background-color: var(--bg-paper-glass);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-soft);
+  border-radius: 9999px;
+  padding: 0.2rem 0.7rem;
+  color: var(--ink-secondary);
 }
 
 [data-theme="lakeside"] .paper-surface h1,
