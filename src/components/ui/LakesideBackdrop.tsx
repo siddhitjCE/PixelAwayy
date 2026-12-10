@@ -38,15 +38,6 @@ interface SmokeWisp {
   maxLife: number;
 }
 
-interface WaterGlint {
-  xFrac: number;
-  yFrac: number;
-  width: number;
-  speed: number;
-  phase: number;
-  alpha: number;
-}
-
 interface WaterRipple {
   x: number;
   y: number;
@@ -89,27 +80,46 @@ function createFirefly(width: number, height: number): FireflyMote {
   };
 }
 
-function createGlint(): WaterGlint {
-  return {
-    xFrac: Math.random(),
-    yFrac: 0.56 + Math.random() * 0.4,
-    width: 18 + Math.random() * 38,
-    speed: 0.005 + Math.random() * 0.009,
-    phase: Math.random() * Math.PI * 2,
-    alpha: 0.14 + Math.random() * 0.2,
-  };
-}
-
 export function LakesideBackdrop() {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bottomSvgRef = useRef<SVGSVGElement | null>(null);
 
+  const [videoReady, setVideoReady] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [occludedIds, setOccludedIds] = useState<Set<string>>(new Set());
   const [hearthBoost, setHearthBoost] = useState(false);
 
   const smokeRef = useRef<SmokeWisp[]>([]);
   const sparksRef = useRef<FloatingSpark[]>([]);
   const ripplesRef = useRef<WaterRipple[]>([]);
+
+  // Honor prefers-reduced-motion and pause background video while tab is hidden
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncMotion = () => {
+      const reduced = mq.matches;
+      setReducedMotion(reduced);
+      const vid = videoRef.current;
+      if (!vid) return;
+      if (reduced || document.hidden) {
+        vid.pause();
+      } else {
+        if (vid.readyState >= 2) {
+          setVideoReady(true);
+        }
+        vid.play().catch(() => {});
+      }
+    };
+
+    syncMotion();
+    mq.addEventListener("change", syncMotion);
+    document.addEventListener("visibilitychange", syncMotion);
+    return () => {
+      mq.removeEventListener("change", syncMotion);
+      document.removeEventListener("visibilitychange", syncMotion);
+    };
+  }, []);
 
   // Collision observer so cabin/hearth/shoreline accents smoothly pop out if UI text overlaps
   useEffect(() => {
@@ -202,7 +212,6 @@ export function LakesideBackdrop() {
     let width = window.innerWidth;
     let height = window.innerHeight;
     let fireflies: FireflyMote[] = [];
-    const glints: WaterGlint[] = Array.from({ length: 16 }, () => createGlint());
     let nextSmokeCooldown = 0.25;
     let nextEmberCooldown = 0.35;
     let rafId: number | null = null;
@@ -241,21 +250,7 @@ export function LakesideBackdrop() {
 
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Subtle shimmering horizontal glints across the alpine lake
-      for (const glint of glints) {
-        if (!prefersReduced) {
-          glint.xFrac += glint.speed * dt;
-          glint.phase += dt * 1.4;
-          if (glint.xFrac > 1.08) glint.xFrac = -0.08;
-        }
-        const shimmer = 0.55 + 0.45 * Math.sin(glint.phase);
-        const gx = glint.xFrac * width;
-        const gy = glint.yFrac * height;
-        ctx.fillStyle = `rgba(252, 246, 232, ${(glint.alpha * shimmer).toFixed(3)})`;
-        ctx.fillRect(Math.round(gx), Math.round(gy), glint.width, 1.5);
-      }
-
-      // 2. Concentric interactive lake ripples from gentle clicks
+      // 1. Concentric interactive lake ripples from gentle clicks
       ripplesRef.current = ripplesRef.current.filter((rip) => {
         rip.life += dt;
         if (rip.life >= rip.maxLife) return false;
@@ -469,11 +464,30 @@ export function LakesideBackdrop() {
           "linear-gradient(180deg, #ECC987 0%, #ECE4CF 42%, #8FB9B0 100%)",
       }}
     >
-      {/* Full-bleed CC0 vector alpine lake & evergreen island artwork */}
+      {/* Static instant still base + seamless looping animated lakeside video */}
       <div
-        className="h-full w-full bg-cover bg-center opacity-90"
+        className="absolute inset-0 h-full w-full bg-cover bg-center opacity-90"
         style={{
           backgroundImage: "url('/themes/lakeside-backdrop.webp')",
+          filter: "sepia(0.14) saturate(0.98) contrast(1.03)",
+        }}
+      />
+      <video
+        ref={videoRef}
+        src="/themes/lakeside-backdrop.mp4"
+        poster="/themes/lakeside-backdrop.webp"
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        disablePictureInPicture
+        disableRemotePlayback
+        onCanPlay={() => setVideoReady(true)}
+        className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700 ${
+          videoReady && !reducedMotion ? "opacity-90" : "opacity-0"
+        }`}
+        style={{
           filter: "sepia(0.14) saturate(0.98) contrast(1.03)",
         }}
       />
