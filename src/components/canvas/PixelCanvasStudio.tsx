@@ -14,6 +14,7 @@ import { copyToClipboard } from "@/lib/format";
 import { pixelKey, useArtworkStudio } from "@/hooks/useArtworkStudio";
 import { OverwriteConfirmModal } from "@/components/canvas/OverwriteConfirmModal";
 import { StudioHeader } from "@/components/canvas/StudioHeader";
+import { useCanvasTransition } from "@/components/ui/CanvasTransitionProvider";
 import {
   CanvasViewport,
   type FocusRequest,
@@ -92,6 +93,11 @@ export function PixelCanvasStudio({
   const partner =
     artwork.creator_id === currentUser.id ? artwork.partner : artwork.creator;
   const darkPaper = isDarkHex(artwork.bg_color);
+  const { notifyCanvasReady } = useCanvasTransition();
+
+  useEffect(() => {
+    notifyCanvasReady(initialArtwork.id);
+  }, [initialArtwork.id, notifyCanvasReady]);
 
   useEffect(() => {
     setSoundEnabled(getSoundEnabled());

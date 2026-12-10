@@ -18,6 +18,7 @@ import {
 } from "@/lib/theme";
 import { FestiveBackdrop } from "@/components/ui/FestiveBackdrop";
 import { LakesideBackdrop } from "@/components/ui/LakesideBackdrop";
+import { CanvasTransitionProvider } from "@/components/ui/CanvasTransitionProvider";
 
 interface ThemeContextValue {
   theme: ThemeId;
@@ -55,9 +56,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme }}>
-      {theme === "yuletide" && <FestiveBackdrop />}
-      {theme === "lakeside" && <LakesideBackdrop />}
-      {children}
+      <CanvasTransitionProvider>
+        {theme === "yuletide" && <FestiveBackdrop />}
+        {theme === "lakeside" && <LakesideBackdrop />}
+        {children}
+      </CanvasTransitionProvider>
     </ThemeContext.Provider>
   );
 }

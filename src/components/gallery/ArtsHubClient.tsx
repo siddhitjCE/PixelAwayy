@@ -21,6 +21,7 @@ import type { ArtworkSummaryDTO, ProfileDTO } from "@/types/pixelaway";
 import { ArtworkThumbnail } from "@/components/gallery/ArtworkThumbnail";
 import { CreateArtworkModal } from "@/components/gallery/CreateArtworkModal";
 import { ProfileSettingsModal } from "@/components/gallery/ProfileSettingsModal";
+import { useCanvasTransition } from "@/components/ui/CanvasTransitionProvider";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 
 interface ArtsHubClientProps {
@@ -35,6 +36,7 @@ export function ArtsHubClient({
   initialArtworks,
 }: ArtsHubClientProps) {
   const router = useRouter();
+  const { startCanvasTransition } = useCanvasTransition();
   const [profile, setProfile] = useState<ProfileDTO>(currentUser);
   const [artworks, setArtworks] =
     useState<ArtworkSummaryDTO[]>(initialArtworks);
@@ -145,7 +147,7 @@ export function ArtsHubClient({
         setJoinError(json.error ?? "Could not join artwork");
         return;
       }
-      router.push(`/arts/${json.artworkId}`);
+      startCanvasTransition({ artworkId: json.artworkId });
     } catch {
       setJoinError("Network error while joining invite");
     } finally {
@@ -415,7 +417,33 @@ export function ArtsHubClient({
                   key={art.id}
                   className="paper-surface calm-transition group flex flex-col justify-between rounded-3xl p-4 hover:-translate-y-0.5 hover:shadow-[var(--shadow-float)]"
                 >
-                  <Link href={`/arts/${art.id}`} className="block">
+                  <Link
+                    href={`/arts/${art.id}`}
+                    className="block"
+                    onMouseEnter={() => router.prefetch(`/arts/${art.id}`)}
+                    onFocus={() => router.prefetch(`/arts/${art.id}`)}
+                    onClick={(e) => {
+                      if (
+                        e.defaultPrevented ||
+                        e.button !== 0 ||
+                        e.metaKey ||
+                        e.ctrlKey ||
+                        e.shiftKey ||
+                        e.altKey
+                      ) {
+                        return;
+                      }
+                      e.preventDefault();
+                      const thumbCanvas =
+                        e.currentTarget.querySelector("canvas");
+                      startCanvasTransition({
+                        artworkId: art.id,
+                        bgColor: art.bg_color,
+                        previewPixels: art.preview_pixels,
+                        sourceCanvas: thumbCanvas,
+                      });
+                    }}
+                  >
                     <div className="mb-4 aspect-square w-full overflow-hidden rounded-2xl bg-[var(--bg-subtle)] p-2">
                       <ArtworkThumbnail
                         bgColor={art.bg_color}
@@ -497,9 +525,9 @@ export function ArtsHubClient({
         <CreateArtworkModal
           open={showCreateModal}
           onClose={() => setShowCreateModal(false)}
-          onCreated={(artworkId) => {
+          onCreated={(artworkId, bgColor) => {
             setShowCreateModal(false);
-            router.push(`/arts/${artworkId}`);
+            startCanvasTransition({ artworkId, bgColor });
           }}
         />
 

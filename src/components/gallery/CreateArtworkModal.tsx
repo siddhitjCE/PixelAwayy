@@ -8,7 +8,7 @@ import { ModalShell } from "@/components/ui/ModalShell";
 interface CreateArtworkModalProps {
   open: boolean;
   onClose: () => void;
-  onCreated: (artworkId: string) => void;
+  onCreated: (artworkId: string, bgColor?: string) => void;
 }
 
 const TURN_PRESETS = [1, 3, 5, 10];
@@ -46,7 +46,7 @@ export function CreateArtworkModal({
       }
 
       setTitle("");
-      onCreated(json.artwork.id);
+      onCreated(json.artwork.id, json.artwork.bg_color ?? bgColor);
     } catch {
       setError("Network error while creating canvas");
     } finally {
